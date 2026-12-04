@@ -253,6 +253,12 @@ const initialThumbSlots = hasMultipleImages
   }
 
   .journal-category-tag.is-active-filter {
+    background-color: var(--color-pill-active);
+    color: var(--color-text-primary);
+  }
+
+  .journal-category-tag[data-badge-category="In Another Form"],
+  .journal-category-tag[data-badge-category="In Another Form"].is-active-filter {
     background-color: var(--color-red-pill);
     color: var(--color-red);
   }

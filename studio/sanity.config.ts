@@ -35,8 +35,12 @@ export default defineConfig({
               .title("Music")
               .id("siteAudio")
               .child(S.document().schemaType("siteAudio").documentId("siteAudio")),
+            S.listItem()
+              .title("Footer")
+              .id("footer")
+              .child(S.document().schemaType("footer").documentId("footer")),
             ...S.documentTypeListItems().filter(
-              (listItem) => !["project", "gallery", "journal", "siteAudio"].includes(listItem.getId() || "")
+              (listItem) => !["project", "gallery", "journal", "siteAudio", "footer"].includes(listItem.getId() || "")
             ),
           ]);
       },

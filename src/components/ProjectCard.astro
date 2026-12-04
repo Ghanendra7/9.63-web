@@ -35,7 +35,6 @@ const hasMultipleImages = images.length > 1;
 
 const projectOrder = index + 1;
 const projectNum = String(projectOrder).padStart(2, "0");
-const projectFraction = `${projectOrder}/${totalProjects}`;
 const slug =
   (typeof project.slug === "object" ? project.slug?.current : project.slug) ||
   `project-${projectNum}`;
@@ -48,10 +47,6 @@ const slug =
   aria-label={`Project ${projectNum}: ${project.title} | ${project.client || ""}`}
 >
   <div class="card-inner">
-    <div class="card-left-meta" aria-hidden="true">
-      <span class="slide-count">{projectFraction}</span>
-    </div>
-
     <div
       class="card-media-wrapper"
       data-project-media
@@ -187,25 +182,6 @@ const slug =
     justify-content: flex-start;
     gap: 20px;
     width: 100%;
-  }
-
-  .card-left-meta {
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: flex-end;
-    align-self: center;
-    flex-shrink: 0;
-    width: 42px;
-  }
-
-  .slide-count {
-    font-size: var(--text-size);
-    line-height: var(--text-leading);
-    letter-spacing: var(--text-tracking);
-    color: var(--color-text-primary);
-    white-space: nowrap;
-    user-select: none;
   }
 
   .card-media-wrapper {
@@ -409,10 +385,6 @@ const slug =
       flex-direction: column;
       align-items: flex-start;
       gap: 5px;
-    }
-
-    .card-left-meta {
-      display: none;
     }
 
     .size-small {

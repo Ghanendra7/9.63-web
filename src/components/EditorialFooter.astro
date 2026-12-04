@@ -1,16 +1,23 @@
 ---
 import type { Project } from "../types/project";
+import type { FooterData } from "../types/footer";
 import { getProjects } from "../lib/projects";
+import { getFooter } from "../lib/footer";
 import { urlFor } from "../lib/sanity";
 
 interface Props {
   previewImage?: string;
   projects?: Project[];
+  footer?: FooterData;
 }
 
-const { previewImage = "/placeholders/pd10.png", projects } = Astro.props;
+const { previewImage = "/placeholders/pd10.png", projects, footer } = Astro.props;
 
-const allProjects = projects ?? (await getProjects());
+const [footerData, allProjects] = await Promise.all([
+  footer ? Promise.resolve(footer) : getFooter(),
+  projects ? Promise.resolve(projects) : getProjects(),
+]);
+
 const comingSoonIndex = allProjects.findIndex((p) => p.comingSoon);
 const nextDropProject =
   comingSoonIndex !== -1 ? allProjects[comingSoonIndex] : undefined;
@@ -30,23 +37,7 @@ const resolvedPreviewAlt = nextDropProject
   ? `${nextDropTitle} preview`
   : "Next drop issue preview";
 
-const services = [
-  "Brand Positioning",
-  "Brand Architecture",
-  "Visual Identity Development",
-  "Art Direction",
-  "Print",
-  "Digital",
-];
-
-const press = [
-  "Visual Journal",
-  "Visuelle",
-  "Contemporary Type",
-  "Klikkentheke",
-  "Creative Circle Awards",
-  "Design Everywhere",
-];
+const isExternalUrl = (url: string) => /^https?:\/\//i.test(url);
 ---
 
 <footer class="editorial-footer" id="editorial-footer">
@@ -56,7 +47,7 @@ const press = [
         <div class="footer-col">
           <p class="col-title">Services</p>
           <ul class="col-list">
-            {services.map((item) => (
+            {footerData.services.map((item) => (
               <li>{item}</li>
             ))}
           </ul>
@@ -65,7 +56,7 @@ const press = [
         <div class="footer-col">
           <p class="col-title">Press & Features</p>
           <ul class="col-list">
-            {press.map((item) => (
+            {footerData.press.map((item) => (
               <li>{item}</li>
             ))}
           </ul>
@@ -75,44 +66,44 @@ const press = [
           <div class="footer-col">
             <p class="col-title">Social</p>
             <ul class="col-list">
-              <li>
-                <a href="https://instagram.com" target="_blank" rel="noopener">
-                  Instagram
-                </a>
-              </li>
+              {footerData.socialLinks.map((link) => (
+                <li>
+                  <a href={link.url} target="_blank" rel="noopener noreferrer">
+                    {link.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
 
           <div class="footer-col">
             <p class="col-title">Inquiries</p>
             <ul class="col-list">
-              <li>
-                <a href="mailto:studio@ninepointsixthree.co">Email</a>
-              </li>
+              {footerData.inquiriesLinks.map((link) => (
+                <li>
+                  <a
+                    href={link.url}
+                    target={isExternalUrl(link.url) ? "_blank" : undefined}
+                    rel={isExternalUrl(link.url) ? "noopener noreferrer" : undefined}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              ))}
             </ul>
           </div>
         </div>
       </div>
 
-      <div class="studio-address">
-        <p class="address-title">9. 63</p>
-        <p class="address-lines">
-          400 Fifth Avenue, New York
-          <br />
-          NY 10018, USA
-        </p>
-      </div>
-
       <div class="copyright-row">
-        <p>© Copyright, Terms & Conditions, Privacy Policy</p>
+        <p>{footerData.copyrightText}</p>
       </div>
     </div>
 
     <div class="footer-right">
       <div class="newsletter-block">
         <p class="newsletter-heading">
-          Be part of In Another Form. Creative stories, conversations, and
-          perspectives delivered to your inbox.
+          {footerData.newsletterHeading}
         </p>
 
         <div class="next-drop-indicator">
@@ -142,8 +133,7 @@ const press = [
   <div class="mobile-layout mobile-only">
     <div class="mobile-hero">
       <p class="newsletter-heading">
-        Be part of In Another Form. Creative stories, conversations, and
-        perspectives delivered to your inbox.
+        {footerData.newsletterHeading}
       </p>
 
       <div class="drop-preview-frame">
@@ -171,20 +161,11 @@ const press = [
     </div>
 
     <div class="mobile-info-section">
-      <div class="mobile-studio-address">
-        <p class="address-title">9. 63</p>
-        <p class="address-lines">
-          400 Fifth Avenue, New York
-          <br />
-          NY 10018, USA
-        </p>
-      </div>
-
       <div class="mobile-links-grid">
         <div class="footer-col">
           <p class="col-title">Services</p>
           <ul class="col-list">
-            {services.map((item) => (
+            {footerData.services.map((item) => (
               <li>{item}</li>
             ))}
           </ul>
@@ -193,7 +174,7 @@ const press = [
         <div class="footer-col">
           <p class="col-title">Press & Features</p>
           <ul class="col-list">
-            {press.map((item) => (
+            {footerData.press.map((item) => (
               <li>{item}</li>
             ))}
           </ul>
@@ -204,25 +185,35 @@ const press = [
         <div class="footer-col">
           <p class="col-title">Social</p>
           <ul class="col-list">
-            <li>
-              <a href="https://instagram.com" target="_blank" rel="noopener">
-                Instagram
-              </a>
-            </li>
+            {footerData.socialLinks.map((link) => (
+              <li>
+                <a href={link.url} target="_blank" rel="noopener noreferrer">
+                  {link.label}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
         <div class="footer-col">
           <p class="col-title">Inquiries</p>
           <ul class="col-list">
-            <li>
-              <a href="mailto:studio@ninepointsixthree.co">Email</a>
-            </li>
+            {footerData.inquiriesLinks.map((link) => (
+              <li>
+                <a
+                  href={link.url}
+                  target={isExternalUrl(link.url) ? "_blank" : undefined}
+                  rel={isExternalUrl(link.url) ? "noopener noreferrer" : undefined}
+                >
+                  {link.label}
+                </a>
+              </li>
+            ))}
           </ul>
         </div>
       </div>
 
       <div class="copyright-row">
-        <p>© Copyright, Terms & Conditions, Privacy Policy</p>
+        <p>{footerData.copyrightText}</p>
       </div>
     </div>
   </div>
@@ -306,21 +297,6 @@ const press = [
 
   .col-list a:hover {
     color: var(--color-text-muted);
-  }
-
-  .studio-address {
-    display: flex;
-    flex-direction: column;
-    gap: 30px;
-    padding-top: 30px;
-  }
-
-  .address-title,
-  .address-lines {
-    font-size: var(--text-size);
-    line-height: var(--text-leading);
-    letter-spacing: var(--text-tracking);
-    color: var(--color-text-primary);
   }
 
   .copyright-row {
@@ -482,12 +458,6 @@ const press = [
       display: flex;
       flex-direction: column;
       gap: 50px;
-    }
-
-    .mobile-studio-address {
-      display: flex;
-      flex-direction: column;
-      gap: 31px;
     }
 
     .mobile-links-grid {

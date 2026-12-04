@@ -1,5 +1,3 @@
-import { gsap } from "gsap";
-
 export function initJournalPage() {
   const feed = document.getElementById("journal-feed");
   if (!feed) return;
@@ -56,7 +54,6 @@ export function initJournalPage() {
     const activeFrame = card.querySelector<HTMLElement>("[data-active-frame]");
     const slides = Array.from(card.querySelectorAll<HTMLImageElement>(".journal-slide-img"));
     const activeCounter = card.querySelector<HTMLElement>("[data-active-counter]");
-    const thumbsTrack = card.querySelector<HTMLElement>("[data-thumbs-track]");
     const thumbItems = Array.from(card.querySelectorAll<HTMLElement>("[data-thumb-offset]"));
     const dots = Array.from(card.querySelectorAll<HTMLButtonElement>(".journal-dot"));
 
@@ -70,7 +67,6 @@ export function initJournalPage() {
     }));
 
     let activeIdx = 0;
-    let isAnimating = false;
 
     function syncUI(nextIdx: number) {
       activeIdx = ((nextIdx % total) + total) % total;
@@ -109,49 +105,12 @@ export function initJournalPage() {
       });
     }
 
-    function goToOffset(offset: number) {
-      if (isAnimating) return;
-      const nextIdx = (activeIdx + offset + total) % total;
-
-      if (thumbsTrack && thumbItems.length > 0 && offset > 0) {
-        isAnimating = true;
-        const firstItem = thumbItems[0];
-        const gap = parseFloat(getComputedStyle(thumbsTrack).columnGap || getComputedStyle(thumbsTrack).gap || "14") || 14;
-        const stepWidth = firstItem.getBoundingClientRect().width + gap;
-        const shiftX = stepWidth * Math.min(offset, thumbItems.length);
-
-        // Crossfade active slide immediately while track slides left
-        slides.forEach((slide, i) => {
-          slide.classList.toggle("is-active", i === nextIdx);
-        });
-        if (activeCounter) {
-          activeCounter.textContent = `${nextIdx + 1}/${total}`;
-        }
-        dots.forEach((dot, i) => {
-          dot.classList.toggle("is-active", i === nextIdx);
-        });
-
-        gsap.to(thumbsTrack, {
-          x: -shiftX,
-          duration: 0.36,
-          ease: "power3.out",
-          onComplete: () => {
-            gsap.set(thumbsTrack, { x: 0 });
-            syncUI(nextIdx);
-            isAnimating = false;
-          },
-        });
-      } else {
-        syncUI(nextIdx);
-      }
-    }
-
-    // Desktop: click any small inactive thumbnail to slide it into active
+    // Desktop: click any small inactive thumbnail to replace the active image
     thumbItems.forEach((item, slotIdx) => {
       const btn = item.querySelector<HTMLButtonElement>(".journal-thumb-btn");
       if (!btn) return;
       btn.addEventListener("click", () => {
-        goToOffset(slotIdx + 1);
+        syncUI(activeIdx + slotIdx + 1);
       });
     });
 

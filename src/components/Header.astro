@@ -102,10 +102,12 @@ const isCol3 = initialColView === "3";
 
       <div class={`sub-bar column-switcher ${isHomePage ? "" : "is-hidden"}`} id="column-switcher">
         <button type="button" class={`col-btn ${!isCol8 ? "is-active" : ""}`} data-col="1" aria-label="1 Column view">
-          1
+          <span class="col-dot" aria-hidden="true" />
+          <span>1</span>
         </button>
         <button type="button" class={`col-btn ${isCol8 ? "is-active" : ""}`} data-col="8" aria-label="8 Column view">
-          8
+          <span class="col-dot" aria-hidden="true" />
+          <span>8</span>
         </button>
       </div>
 
@@ -652,7 +654,7 @@ const isCol3 = initialColView === "3";
     width: 50%;
   }
 
-  .journal-filter-pill:hover:not(.is-active) {
+  .journal-filter-pill:hover:not(.is-active):not([data-filter="In Another Form"]) {
     background-color: var(--color-pill-frame);
     color: var(--color-text-primary);
   }
@@ -663,6 +665,13 @@ const isCol3 = initialColView === "3";
   }
 
   .journal-filter-pill:not(.is-all).is-active {
+    background-color: var(--color-pill-active);
+    color: var(--color-text-primary);
+  }
+
+  .journal-filter-pill[data-filter="In Another Form"],
+  .journal-filter-pill[data-filter="In Another Form"]:hover,
+  .journal-filter-pill[data-filter="In Another Form"].is-active {
     background-color: var(--color-red-pill);
     color: var(--color-red);
   }
@@ -701,9 +710,26 @@ const isCol3 = initialColView === "3";
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 0;
+    overflow: hidden;
     transition:
       flex 0.5s var(--ease-nav),
+      width 0.35s var(--ease-nav),
+      gap 0.35s var(--ease-nav),
+      padding 0.35s var(--ease-nav),
       background-color 0.25s ease;
+  }
+
+  .col-dot {
+    width: 0;
+    height: var(--dot-size);
+    border-radius: 50%;
+    background-color: #828282;
+    flex-shrink: 0;
+    opacity: 0;
+    transition:
+      width 0.3s var(--ease-nav),
+      opacity 0.25s ease;
   }
 
   .col-btn:not(.is-active) {
@@ -711,9 +737,30 @@ const isCol3 = initialColView === "3";
     width: 30px;
   }
 
+  @media (hover: hover) {
+    .col-btn:not(.is-active):hover {
+      flex: 0 0 54px;
+      width: 54px;
+      gap: 8px;
+      padding: 0 11px;
+    }
+
+    .col-btn:not(.is-active):hover .col-dot {
+      width: var(--dot-size);
+      opacity: 1;
+    }
+  }
+
   .col-btn.is-active {
     flex: 1 1 0%;
+    gap: 8px;
     background-color: var(--color-pill-active);
+  }
+
+  .col-btn.is-active .col-dot {
+    width: var(--dot-size);
+    opacity: 1;
+    background-color: var(--color-text-primary);
   }
 
   .mobile-header {
@@ -925,6 +972,12 @@ const isCol3 = initialColView === "3";
   }
 
   .is-mobile-chip.is-active {
+    background-color: var(--color-pill-active);
+    color: var(--color-text-primary);
+  }
+
+  .is-mobile-chip[data-filter="In Another Form"],
+  .is-mobile-chip[data-filter="In Another Form"].is-active {
     background-color: var(--color-red-pill);
     color: var(--color-red);
   }
