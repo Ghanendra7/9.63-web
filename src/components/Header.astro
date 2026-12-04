@@ -93,6 +93,7 @@ const isCol3 = initialColView === "3";
           aria-pressed="false"
         >
           <span class="audio-btn-inner">
+            <span class="audio-play-label" id="audio-play-label" aria-hidden="true">Play</span>
             <span class="audio-title" id="audio-title">{siteAudio?.title || ""}</span>
             <span class="play-icon" aria-hidden="true" />
           </span>
@@ -466,7 +467,17 @@ const isCol3 = initialColView === "3";
     display: none;
   }
 
-  .nav-play-btn:hover,
+  .nav-play-btn:hover:not(.is-playing) {
+    flex: 0 0 var(--audio-hover-width, 72px);
+    width: var(--audio-hover-width, 72px);
+    padding-left: 14px;
+    background-color: var(--color-pill-frame);
+    transition:
+      flex-basis var(--nav-hover-duration) var(--ease-nav),
+      width var(--nav-hover-duration) var(--ease-nav),
+      background-color 0.25s ease;
+  }
+
   .nav-play-btn.is-playing {
     flex: 0 0 var(--audio-expanded-width, auto);
     width: var(--audio-expanded-width, auto);
@@ -479,12 +490,8 @@ const isCol3 = initialColView === "3";
       background-color 0.25s ease;
   }
 
-  .nav-play-btn:hover {
+  .nav-play-btn.is-playing:hover {
     background-color: var(--color-pill-frame);
-    transition:
-      flex-basis var(--nav-hover-duration) var(--ease-nav),
-      width var(--nav-hover-duration) var(--ease-nav),
-      background-color 0.25s ease;
   }
 
   .audio-btn-inner {
@@ -509,12 +516,35 @@ const isCol3 = initialColView === "3";
   }
 
   .nav-play-btn:hover:not(.is-playing) .play-icon {
-    background-color: var(--color-text-primary);
+    background-color: #1ddf07;
+  }
+
+  .audio-play-label {
+    min-width: 0;
+    flex: 1 1 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    line-height: 1;
+    color: var(--color-text-primary);
+    transition: opacity 0.15s ease;
+  }
+
+  .nav-play-btn:hover:not(.is-playing) .audio-play-label {
+    opacity: 1;
+    transition: opacity calc(var(--nav-hover-duration) * 0.7) var(--ease-nav) calc(var(--nav-hover-duration) * 0.15);
+  }
+
+  .nav-play-btn.is-playing .audio-play-label {
+    position: absolute;
+    visibility: hidden;
+    opacity: 0;
   }
 
   .audio-title {
-    min-width: 0;
-    flex: 1 1 auto;
+    position: absolute;
+    visibility: hidden;
     white-space: nowrap;
     overflow: hidden;
     opacity: 0;
@@ -528,13 +558,12 @@ const isCol3 = initialColView === "3";
     background-color: var(--color-red);
   }
 
-  .nav-play-btn:hover .audio-title,
   .nav-play-btn.is-playing .audio-title {
+    position: static;
+    visibility: visible;
+    min-width: 0;
+    flex: 1 1 auto;
     opacity: 1;
-    transition: opacity calc(var(--nav-hover-duration) * 0.7) var(--ease-nav) calc(var(--nav-hover-duration) * 0.15);
-  }
-
-  .nav-play-btn.is-playing .audio-title {
     transition: opacity calc(var(--nav-expand-duration) * 0.6) var(--ease-nav) calc(var(--nav-expand-duration) * 0.12);
   }
 
@@ -544,6 +573,7 @@ const isCol3 = initialColView === "3";
     padding: 0;
   }
 
+  .mobile-play-btn:hover:not(.is-playing),
   .mobile-play-btn:hover,
   .mobile-play-btn.is-playing {
     flex: 0 0 30px;
@@ -551,6 +581,10 @@ const isCol3 = initialColView === "3";
     max-width: 30px;
     padding: 0;
     background-color: var(--color-pill-light);
+  }
+
+  .mobile-play-btn:hover:not(.is-playing) .play-icon {
+    background-color: #828282;
   }
 
   .sub-bar {

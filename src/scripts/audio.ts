@@ -25,6 +25,7 @@ export function initAudioPlayer() {
   const header = document.getElementById("site-header");
   const navBar = document.getElementById("main-nav");
   const desktopBtnEl = document.getElementById("audio-toggle") as HTMLButtonElement | null;
+  const desktopPlayLabel = document.getElementById("audio-play-label");
   const desktopTitle = document.getElementById("audio-title");
   const mobileBtnEl = document.getElementById("mobile-audio-toggle") as HTMLButtonElement | null;
   const playingLine = document.getElementById("audio-playing-line");
@@ -41,6 +42,7 @@ export function initAudioPlayer() {
   let currentTrack: SiteAudio | null = null;
   let isPlaying = !audio.paused && Boolean(audio.currentSrc || audio.src);
   let fadeRaf: number | null = null;
+  let progressRaf: number | null = null;
   let playbackToken = 0;
 
   const initialUrl = header.dataset.audioUrl?.trim() || "";
@@ -57,6 +59,35 @@ export function initAudioPlayer() {
       cancelAnimationFrame(fadeRaf);
       fadeRaf = null;
     }
+  }
+
+  function updateProgressLine() {
+    if (!playingLine) return;
+    const duration = audio.duration;
+    const ratio = Number.isFinite(duration) && duration > 0
+      ? Math.min(Math.max(audio.currentTime / duration, 0), 1)
+      : 0;
+    playingLine.style.setProperty("--audio-progress", ratio.toFixed(5));
+  }
+
+  function stopProgressLoop() {
+    if (progressRaf !== null) {
+      cancelAnimationFrame(progressRaf);
+      progressRaf = null;
+    }
+  }
+
+  function startProgressLoop() {
+    stopProgressLoop();
+    function tick() {
+      updateProgressLine();
+      if (isPlaying) {
+        progressRaf = requestAnimationFrame(tick);
+      } else {
+        progressRaf = null;
+      }
+    }
+    progressRaf = requestAnimationFrame(tick);
   }
 
   function fadeVolumeIn(durationMs: number, token: number) {
@@ -85,13 +116,25 @@ export function initAudioPlayer() {
   }
 
   function updateExpandedWidth() {
-    if (!desktopBtn || !desktopTitle) return;
-    const textWidth = Math.ceil(desktopTitle.scrollWidth);
-    const expandedWidth = Math.max(
-      COLLAPSED_WIDTH,
-      Math.ceil(DOT_LEFT_OFFSET + DOT_SIZE + TITLE_GAP + textWidth + RIGHT_PADDING)
-    );
-    desktopBtn.style.setProperty("--audio-expanded-width", `${expandedWidth}px`);
+    if (!desktopBtn) return;
+
+    if (desktopPlayLabel) {
+      const playTextWidth = Math.ceil(desktopPlayLabel.scrollWidth);
+      const hoverWidth = Math.max(
+        COLLAPSED_WIDTH,
+        Math.ceil(DOT_LEFT_OFFSET + DOT_SIZE + TITLE_GAP + playTextWidth + RIGHT_PADDING)
+      );
+      desktopBtn.style.setProperty("--audio-hover-width", `${hoverWidth}px`);
+    }
+
+    if (desktopTitle) {
+      const textWidth = Math.ceil(desktopTitle.scrollWidth);
+      const expandedWidth = Math.max(
+        COLLAPSED_WIDTH,
+        Math.ceil(DOT_LEFT_OFFSET + DOT_SIZE + TITLE_GAP + textWidth + RIGHT_PADDING)
+      );
+      desktopBtn.style.setProperty("--audio-expanded-width", `${expandedWidth}px`);
+    }
   }
 
   function syncUI() {
@@ -114,6 +157,14 @@ export function initAudioPlayer() {
     mobileBtn.classList.toggle("is-playing", isPlaying && hasAudio);
     if (playingLine) {
       playingLine.classList.toggle("is-playing", isPlaying && hasAudio);
+    }
+
+    if (isPlaying && hasAudio) {
+      updateProgressLine();
+      startProgressLoop();
+    } else {
+      stopProgressLoop();
+      updateProgressLine();
     }
 
     const pressed = isPlaying && hasAudio ? "true" : "false";
@@ -232,6 +283,28 @@ export function initAudioPlayer() {
 
   desktopBtn.addEventListener("click", togglePlayback);
   mobileBtn.addEventListener("click", togglePlayback);
+
+  document.addEventListener("click", (e) => {
+    if (!isPlaying || !currentTrack?.url) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("a, button, input, textarea, select, label, [role='button'], [data-no-scrub]")) {
+      return;
+    }
+
+    const duration = audio.duration;
+    if (!Number.isFinite(duration) || duration <= 0 || window.innerWidth <= 0) return;
+
+    const ratio = Math.min(Math.max(e.clientX / window.innerWidth, 0), 1);
+    try {
+      audio.currentTime = ratio * duration;
+      updateProgressLine();
+    } catch {
+      // Ignore if media isn't seekable yet
+    }
+  });
+
+  audio.addEventListener("loadedmetadata", updateProgressLine);
+  audio.addEventListener("timeupdate", updateProgressLine);
 
   audio.addEventListener("play", () => {
     if (!isPlaying && currentTrack?.url) {

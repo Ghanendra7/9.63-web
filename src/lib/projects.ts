@@ -11,6 +11,7 @@ export const PROJECTS_QUERY = `*[_type == "project" && !(_id in path('drafts.**'
   images[] {
     _key,
     _type,
+    title,
     asset-> {
       _id,
       url,
@@ -21,7 +22,24 @@ export const PROJECTS_QUERY = `*[_type == "project" && !(_id in path('drafts.**'
     focalPoint,
     hotspot,
     crop,
-    alt
+    alt,
+    file {
+      asset-> {
+        _id,
+        url,
+        mimeType,
+        originalFilename
+      }
+    },
+    poster {
+      asset-> {
+        _id,
+        url
+      },
+      hotspot,
+      crop,
+      alt
+    }
   },
   coverImage {
     _key,

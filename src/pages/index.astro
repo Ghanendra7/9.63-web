@@ -4,8 +4,10 @@ import ProjectCard from "../components/ProjectCard.astro";
 import ConstellationCard from "../components/ConstellationCard.astro";
 import EditorialFooter from "../components/EditorialFooter.astro";
 import { getProjects } from "../lib/projects";
+import { getGallery } from "../lib/gallery";
 
 const projects = await getProjects();
+const galleryImages = await getGallery(projects);
 
 const initialView = Astro.url.searchParams.get("view") || "1";
 const isInitialMulti = initialView === "8" || initialView === "3";
@@ -68,17 +70,17 @@ const MOBILE_SLOTS = [
     <section
       class={`feed-constellation ${isInitialMulti ? "is-active" : "is-hidden"}`}
       id="feed-constellation"
-      aria-label="Constellation Project Grid"
+      aria-label="Gallery Grid"
     >
       <div class="constellation-grid" id="constellation-grid">
-        {projects.map((project, index) => {
+        {galleryImages.map((image, index) => {
           const dSlot = DESKTOP_SLOTS[index % DESKTOP_SLOTS.length];
           const mSlot = MOBILE_SLOTS[index % MOBILE_SLOTS.length];
           const dCycle = Math.floor(index / DESKTOP_SLOTS.length);
           const mCycle = Math.floor(index / MOBILE_SLOTS.length);
           return (
             <ConstellationCard
-              project={project}
+              image={image}
               index={index}
               desktopCol={dSlot.col}
               desktopRow={dSlot.row + dCycle * 6}

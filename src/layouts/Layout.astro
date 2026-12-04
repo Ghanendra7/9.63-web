@@ -50,13 +50,15 @@ const {
       .audio-playing-line {
         display: none;
         position: fixed;
-        top: 0;
-        bottom: 0;
-        left: 30%;
+        top: -100px;
+        left: 0;
         width: 1px;
+        height: calc(100lvh + 200px);
         background-color: var(--color-red);
         pointer-events: none;
         z-index: 9999;
+        transform: translate3d(calc(var(--audio-progress, 0) * (100vw - 1px)), 0, 0);
+        will-change: transform;
       }
 
       .audio-playing-line.is-playing {

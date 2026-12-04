@@ -60,6 +60,34 @@ const slug =
       <div class="media-link">
         <div class="media-container">
           {images.map((img, imgIndex) => {
+            const videoUrl =
+              img._type === "video" ? img.file?.asset?.url || "" : "";
+            const isVideo = Boolean(videoUrl);
+
+            if (isVideo) {
+              const hasPosterAsset = Boolean(
+                img.poster?.asset?._id || img.poster?.asset?._ref,
+              );
+              const posterUrl = hasPosterAsset
+                ? urlFor(img.poster).width(1200).auto("format").url()
+                : img.poster?.asset?.url || undefined;
+
+              return (
+                <video
+                  src={videoUrl}
+                  poster={posterUrl}
+                  class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
+                  data-slide-index={imgIndex}
+                  autoplay
+                  loop
+                  muted
+                  playsinline
+                  preload="metadata"
+                  aria-label={img.title || `${project.title} slide ${imgIndex + 1}`}
+                />
+              );
+            }
+
             const hasAsset = Boolean(img.asset?._id || img.asset?._ref);
             const imgUrl = hasAsset
               ? urlFor(img).width(1200).auto("format").url()

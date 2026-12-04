@@ -31,6 +31,17 @@ export interface ProjectImage {
   crop?: ProjectImageCrop;
   focalPoint?: string;
   alt?: string;
+  title?: string;
+  file?: {
+    asset?: {
+      _ref?: string;
+      _id?: string;
+      url?: string;
+      mimeType?: string;
+      originalFilename?: string;
+    };
+  };
+  poster?: ProjectImage;
 }
 
 export interface Project {

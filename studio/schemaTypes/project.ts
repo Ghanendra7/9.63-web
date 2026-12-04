@@ -1,5 +1,6 @@
 import { defineField, defineType } from "sanity";
 import { orderRankField, orderRankOrdering } from "@sanity/orderable-document-list";
+import { GalleryArrayInput } from "../components/GalleryArrayInput";
 
 export const projectType = defineType({
   name: "project",
@@ -21,11 +22,18 @@ export const projectType = defineType({
     }),
     defineField({
       name: "images",
-      title: "Project Images",
+      title: "Project Media",
       type: "array",
+      options: {
+        layout: "grid",
+      },
+      components: {
+        input: GalleryArrayInput,
+      },
       of: [
         {
           type: "image",
+          title: "Image",
           options: { hotspot: true },
           fields: [
             defineField({
@@ -35,11 +43,49 @@ export const projectType = defineType({
             }),
           ],
         },
+        {
+          name: "video",
+          title: "Video",
+          type: "object",
+          fields: [
+            defineField({
+              name: "file",
+              title: "Video File (MP4 / WebM)",
+              type: "file",
+              options: {
+                accept: "video/mp4,video/webm",
+              },
+              validation: (rule) => rule.required(),
+            }),
+            defineField({
+              name: "poster",
+              title: "Poster Image (Optional)",
+              type: "image",
+              options: { hotspot: true },
+            }),
+            defineField({
+              name: "title",
+              title: "Title",
+              type: "string",
+            }),
+          ],
+          preview: {
+            select: {
+              title: "title",
+              filename: "file.asset.originalFilename",
+              media: "poster",
+            },
+            prepare({ title, filename, media }) {
+              return {
+                title: title || filename || "Video",
+                subtitle: "Video",
+                media,
+              };
+            },
+          },
+        },
       ],
-      options: {
-        layout: "grid",
-      },
-      validation: (rule) => rule.min(1).error("Add at least 1 image"),
+      validation: (rule) => rule.min(1).error("Add at least 1 media item"),
     }),
     defineField({
       name: "comingSoon",
