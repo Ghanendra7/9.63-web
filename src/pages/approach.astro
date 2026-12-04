@@ -1,33 +1,581 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import EditorialFooter from "../components/EditorialFooter.astro";
+import { getApproachSteps, slugifyAnchor } from "../lib/approach";
+import { urlFor } from "../lib/sanity";
+import type { ApproachIntroBlock } from "../types/approach";
+
+const steps = await getApproachSteps();
+
+function resolveStepImage(stepImage: (typeof steps)[number]["image"]) {
+  if (!stepImage) return null;
+  const hasAsset = Boolean(stepImage.asset?._id || stepImage.asset?._ref);
+  const src = hasAsset
+    ? urlFor(stepImage).width(1400).auto("format").url()
+    : stepImage.asset?.url || "";
+  if (!src) return null;
+  const focalX = stepImage.hotspot?.x != null ? Math.round(stepImage.hotspot.x * 100) : 50;
+  const focalY = stepImage.hotspot?.y != null ? Math.round(stepImage.hotspot.y * 100) : 50;
+  return {
+    src,
+    alt: stepImage.alt || "",
+    objectPosition: `${focalX}% ${focalY}%`,
+  };
+}
+
+function getMarkLink(block: ApproachIntroBlock, marks: string[] | undefined) {
+  if (!marks || marks.length === 0 || !block.markDefs) return null;
+  for (const markKey of marks) {
+    const def = block.markDefs.find((d) => d._key === markKey);
+    if (def?._type === "link" && def.href) {
+      return def.href;
+    }
+  }
+  return null;
+}
+
+const isExternalHref = (href: string) => /^https?:\/\//i.test(href);
 ---
 
 <Layout title="9.63 | Approach" namespace="approach">
-  <div class="page-container page-content">
-    <div class="content-wrapper">
-      <h1 class="page-title">Approach</h1>
+  <div class="approach-container" id="approach-page-root">
+    {steps.map((step, stepIndex) => {
+      const stepLabel = `Step ${stepIndex + 1}`;
+      const headingId = `step-${stepIndex + 1}-heading`;
+      const customImage = resolveStepImage(step.image);
+      const usedAnchorIds = new Set<string>();
+
+      const getUniqueAnchorId = (title: string) => {
+        const base = slugifyAnchor(title);
+        if (!base) return undefined;
+        let candidate = base;
+        let suffix = 2;
+        while (usedAnchorIds.has(candidate)) {
+          candidate = `${base}-${suffix}`;
+          suffix += 1;
+        }
+        usedAnchorIds.add(candidate);
+        return candidate;
+      };
+
+      return (
+        <section class="approach-section" aria-labelledby={headingId}>
+          <div class="step-pill-mobile" aria-hidden="true">{stepLabel}</div>
+
+          <div class="section-intro-row">
+            <div class="section-intro">
+              {stepIndex === 0 ? (
+                <h1 class="section-title" id={headingId}>{step.title}</h1>
+              ) : (
+                <h2 class="section-title" id={headingId}>{step.title}</h2>
+              )}
+
+              {step.intro.length > 0 && (
+                <div class="section-lead-group">
+                  {step.intro.map((block) => (
+                    <p class="section-lead">
+                      {block.children.map((span) => {
+                        const href = getMarkLink(block, span.marks);
+                        const isUnderlined = span.marks?.includes("underline");
+                        if (href) {
+                          const isAnchor = href.startsWith("#");
+                          const external = isExternalHref(href);
+                          return (
+                            <a
+                              href={href}
+                              class="principle-inline-link"
+                              data-barba-prevent={isAnchor ? "self" : undefined}
+                              target={external ? "_blank" : undefined}
+                              rel={external ? "noopener noreferrer" : undefined}
+                            >
+                              {span.text}
+                            </a>
+                          );
+                        }
+                        if (isUnderlined) {
+                          return <span class="intro-underline">{span.text}</span>;
+                        }
+                        return span.text;
+                      })}
+                    </p>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div class="section-split">
+            <div class="section-visual-col">
+              <div class="visual-sticky">
+                <span class="step-pill-desktop" aria-hidden="true">{stepLabel}</span>
+                <div class={`visual-stage ${customImage ? "has-image" : ""}`}>
+                  {customImage && (
+                    <img
+                      src={customImage.src}
+                      alt={customImage.alt || `${stepLabel}: ${step.title}`}
+                      class="visual-stage-img"
+                      style={`object-position: ${customImage.objectPosition};`}
+                      loading={stepIndex === 0 ? "eager" : "lazy"}
+                      decoding="async"
+                    />
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div class="section-content-col">
+              <div class="sections-stack">
+                {step.sections.map((section) => {
+                  const hasHeader = Boolean(section.title || section.subtitle);
+                  const isSingleColumn = section.rightColumn.length === 0;
+
+                  return (
+                    <div class="content-group">
+                      {hasHeader && (
+                        <div class="group-header">
+                          {section.title && <h3 class="group-title">{section.title}</h3>}
+                          {section.subtitle && (
+                            <p class="group-subtitle">{section.subtitle}</p>
+                          )}
+                        </div>
+                      )}
+
+                      {isSingleColumn ? (
+                        <div
+                          class={`single-column-list ${!hasHeader ? "is-ungrouped" : ""}`}
+                        >
+                          {section.leftColumn.map((entry) =>
+                            entry.title ? (
+                              <article
+                                class="detail-item"
+                                id={getUniqueAnchorId(entry.title)}
+                              >
+                                <h4 class="detail-title">{entry.title}</h4>
+                                <p class="detail-body">{entry.body}</p>
+                              </article>
+                            ) : (
+                              <p class="detail-body">{entry.body}</p>
+                            )
+                          )}
+                        </div>
+                      ) : (
+                        <div class="two-column-grid">
+                          <div class="entry-column">
+                            {section.leftColumn.map((entry) =>
+                              entry.title ? (
+                                <div
+                                  class="detail-item"
+                                  id={getUniqueAnchorId(entry.title)}
+                                >
+                                  <h4 class="detail-title">{entry.title}</h4>
+                                  <p class="detail-body">{entry.body}</p>
+                                </div>
+                              ) : (
+                                <p class="detail-body">{entry.body}</p>
+                              )
+                            )}
+                          </div>
+
+                          <div class="entry-column">
+                            {section.rightColumn.map((entry) =>
+                              entry.title ? (
+                                <div
+                                  class="detail-item"
+                                  id={getUniqueAnchorId(entry.title)}
+                                >
+                                  <h4 class="detail-title">{entry.title}</h4>
+                                  <p class="detail-body">{entry.body}</p>
+                                </div>
+                              ) : (
+                                <p class="detail-body">{entry.body}</p>
+                              )
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </section>
+      );
+    })}
+
+    <div class="approach-footer-wrapper">
+      <EditorialFooter />
     </div>
   </div>
 </Layout>
 
 <style>
-  .page-content {
+  .approach-container {
+    width: 100%;
     min-height: 100dvh;
-    padding-top: calc(var(--header-top) + var(--header-height) + 60px);
-    padding-bottom: 80px;
+    padding-top: 154px;
+    padding-bottom: var(--pad);
+    padding-left: var(--pad);
+    padding-right: var(--pad);
+    max-width: calc(var(--max-content-width) + (var(--pad) * 2));
+    margin-left: auto;
+    margin-right: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 50px;
   }
 
-  .content-wrapper {
+  .approach-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 50px;
+  }
+
+  .step-pill-mobile {
+    display: none;
+  }
+
+  .section-intro-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+  }
+
+  .section-intro {
+    grid-column: 1;
+    display: flex;
+    flex-direction: column;
+    padding-right: 13px;
+  }
+
+  .section-title {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.54px;
+    color: var(--color-text-primary);
+    margin: 0;
+  }
+
+  .section-lead-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .section-lead {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.54px;
+    color: var(--color-gris-03);
+    margin: 0;
+  }
+
+  .principle-inline-link,
+  .intro-underline {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    transition: color 0.2s var(--ease-expo);
+  }
+
+  .principle-inline-link:hover {
+    color: var(--color-text-primary);
+  }
+
+  .section-split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    align-items: start;
+    width: 100%;
+  }
+
+  .section-visual-col {
+    padding-right: 13px;
+    min-width: 0;
+  }
+
+  .visual-sticky {
+    position: sticky;
+    top: calc(var(--header-top) + var(--header-height) + 20px);
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px;
+    align-items: start;
+  }
+
+  .step-pill-desktop {
+    height: var(--header-height);
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-pill-light);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    color: var(--color-text-primary);
+    font-size: var(--text-size);
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    user-select: none;
+  }
+
+  .visual-stage {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: var(--radius-card);
+    background-color: rgba(240, 240, 240, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 48px 36px;
+    overflow: hidden;
+  }
+
+  .visual-stage.has-image {
+    padding: 0;
+  }
+
+  .visual-stage-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .section-content-col {
+    min-width: 0;
+  }
+
+  .sections-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 48px;
+  }
+
+  .content-group {
     display: flex;
     flex-direction: column;
     gap: 20px;
   }
 
-  .page-title {
+  .group-header {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .group-title {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.54px;
+    color: var(--color-text-primary);
+    margin: 0;
+  }
+
+  .group-subtitle {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.54px;
+    color: var(--color-gris-03);
+    margin: 0;
+  }
+
+  .single-column-list {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: calc(50% - 10px);
+  }
+
+  .two-column-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+    align-items: start;
+  }
+
+  .entry-column {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    max-width: 310px;
+  }
+
+  .detail-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    max-width: 310px;
+    scroll-margin-top: calc(var(--header-top) + var(--header-height) + 24px);
+  }
+
+  .detail-title {
     font-size: var(--text-size);
     font-weight: 400;
+    line-height: var(--text-leading);
     letter-spacing: var(--text-tracking);
-    text-transform: uppercase;
-    color: var(--color-text-muted);
+    color: var(--color-text-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+    text-decoration-thickness: 1px;
+    margin: 0;
+  }
+
+  .detail-body {
+    font-size: var(--text-size);
+    font-weight: 400;
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    color: var(--color-text-primary);
+    margin: 0;
+  }
+
+  .approach-footer-wrapper {
+    width: 100%;
+    margin-top: 60px;
+  }
+
+  @media (max-width: 1024px) and (min-width: 769px) {
+    .single-column-list {
+      max-width: 100%;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .approach-container {
+      padding-top: 42px;
+      gap: 50px;
+    }
+
+    .approach-section {
+      gap: 34px;
+    }
+
+    .step-pill-mobile {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: var(--header-height);
+      border-radius: var(--radius-pill);
+      background-color: var(--color-pill-light);
+      color: var(--color-text-primary);
+      font-size: var(--text-size);
+      line-height: var(--text-leading);
+      letter-spacing: var(--text-tracking);
+      user-select: none;
+    }
+
+    .section-intro-row {
+      grid-template-columns: 1fr;
+      padding: 0px 10px;
+    }
+
+    .section-intro {
+      padding-right: 0;
+    }
+
+    .section-title,
+    .section-lead,
+    .group-title,
+    .group-subtitle {
+      font-size: 15px;
+      line-height: 1.25;
+      letter-spacing: 0.45px;
+    }
+
+    .section-split {
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    .section-visual-col {
+      padding-right: 0;
+    }
+
+    .section-content-col {
+      padding: 0px 10px;
+    }
+
+    .visual-sticky {
+      position: static;
+      display: block;
+    }
+
+    .step-pill-desktop {
+      display: none;
+    }
+
+    .visual-stage {
+      aspect-ratio: 1 / 1;
+      padding: 28px 20px;
+    }
+
+    .visual-stage.has-image {
+      padding: 0;
+    }
+
+    .sections-stack {
+      gap: 30px;
+    }
+
+    .content-group {
+      gap: 13px;
+    }
+
+    .single-column-list,
+    .single-column-list.is-ungrouped {
+      max-width: 100%;
+      gap: 18px;
+    }
+
+    .two-column-grid {
+      grid-template-columns: 1fr;
+      gap: 13px;
+    }
+
+    .entry-column {
+      gap: 13px;
+    }
+
+    .approach-footer-wrapper {
+      margin-top: 36px;
+    }
   }
 </style>
+
+<script>
+  function initApproachAnchorLinks() {
+    if (document.documentElement.hasAttribute("data-approach-anchors-bound")) {
+      return;
+    }
+    document.documentElement.setAttribute("data-approach-anchors-bound", "true");
+
+    document.addEventListener("click", (event) => {
+      const targetEl = event.target as HTMLElement | null;
+      const link = targetEl?.closest<HTMLAnchorElement>('.principle-inline-link[href^="#"]');
+      if (!link) return;
+
+      const rawId = link.getAttribute("href")?.slice(1);
+      if (!rawId) return;
+      const target =
+        document.getElementById(rawId) ||
+        document.getElementById(rawId.replace(/^principle-/, ""));
+      if (!target) return;
+
+      event.preventDefault();
+      target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }
+
+  if (typeof window !== "undefined") {
+    initApproachAnchorLinks();
+  }
+</script>

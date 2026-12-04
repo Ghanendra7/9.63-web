@@ -26,6 +26,12 @@ export default defineConfig({
               .id("gallery")
               .child(S.document().schemaType("gallery").documentId("gallery")),
             orderableDocumentListDeskItem({
+              type: "approachStep",
+              title: "Approach",
+              S,
+              context,
+            }),
+            orderableDocumentListDeskItem({
               type: "journal",
               title: "Journals",
               S,
@@ -40,7 +46,10 @@ export default defineConfig({
               .id("footer")
               .child(S.document().schemaType("footer").documentId("footer")),
             ...S.documentTypeListItems().filter(
-              (listItem) => !["project", "gallery", "journal", "siteAudio", "footer"].includes(listItem.getId() || "")
+              (listItem) =>
+                !["project", "gallery", "journal", "approachStep", "siteAudio", "footer"].includes(
+                  listItem.getId() || ""
+                )
             ),
           ]);
       },
