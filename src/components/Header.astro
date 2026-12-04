@@ -66,7 +66,7 @@ const isCol3 = initialColView === "3";
     </div>
 
     <div class="header-right">
-      <nav class={`nav-bar ${hasAudio ? "" : "has-no-audio"}`} id="main-nav">
+      <nav class={`nav-bar ${hasAudio ? "" : "has-no-audio"} ${isHomePage ? "is-intro-expanded" : ""}`} id="main-nav">
         {navItems.map((item) => {
           const isActive = activeHref === item.href || (item.href !== "/" && activeHref.startsWith(item.href + "/"));
           return (
@@ -372,7 +372,8 @@ const isCol3 = initialColView === "3";
       background-color 0.25s ease;
   }
 
-  .nav-pill:hover:not(.is-active):not(.nav-play-btn) {
+  .nav-pill:hover:not(.is-active):not(.nav-play-btn),
+  .nav-bar.is-intro-expanded .nav-pill:not(.is-active):not(.nav-play-btn) {
     flex: 0 0 95px;
     width: 95px;
     background-color: var(--color-pill-frame);
@@ -410,7 +411,8 @@ const isCol3 = initialColView === "3";
   }
 
   .nav-pill:hover .nav-initial,
-  .nav-pill.is-active .nav-initial {
+  .nav-pill.is-active .nav-initial,
+  .nav-bar.is-intro-expanded .nav-pill:not(.nav-play-btn) .nav-initial {
     opacity: 0;
   }
 
@@ -428,7 +430,8 @@ const isCol3 = initialColView === "3";
     transition: opacity calc(var(--nav-hover-duration) * 0.7) var(--ease-nav) calc(var(--nav-hover-duration) * 0.2);
   }
 
-  .nav-pill:hover .nav-full {
+  .nav-pill:hover .nav-full,
+  .nav-bar.is-intro-expanded .nav-pill:not(.nav-play-btn) .nav-full {
     opacity: 1;
     pointer-events: auto;
   }
@@ -437,6 +440,21 @@ const isCol3 = initialColView === "3";
     opacity: 1;
     pointer-events: auto;
     transition: opacity calc(var(--nav-expand-duration) * 0.6) var(--ease-nav) calc(var(--nav-expand-duration) * 0.2);
+  }
+
+  .nav-bar.is-intro-collapsing .nav-pill {
+    transition:
+      flex-basis 1.4s var(--ease-nav),
+      width 1.4s var(--ease-nav),
+      background-color 0.9s ease;
+  }
+
+  .nav-bar.is-intro-collapsing .nav-initial {
+    transition: opacity 0.6s ease 0.45s;
+  }
+
+  .nav-bar.is-intro-collapsing .nav-full {
+    transition: opacity 0.5s var(--ease-nav);
   }
 
   .nav-bullet {
@@ -1152,6 +1170,7 @@ const isCol3 = initialColView === "3";
   import { initAudioPlayer } from "../scripts/audio";
 
   function setupNav() {
+    const mainNav = document.getElementById("main-nav");
     const navPills = document.querySelectorAll<HTMLAnchorElement>("#main-nav a.nav-pill");
     const brandLink = document.getElementById("brand-link");
     const mobileBrandLogo = document.getElementById("mobile-brand-logo");
@@ -1274,8 +1293,44 @@ const isCol3 = initialColView === "3";
       return clean || "/";
     }
 
+    let introTimer: number | null = null;
+    let introCollapseCleanupTimer: number | null = null;
+
+    function clearIntroExpanded() {
+      if (introTimer !== null) {
+        window.clearTimeout(introTimer);
+        introTimer = null;
+      }
+      if (introCollapseCleanupTimer !== null) {
+        window.clearTimeout(introCollapseCleanupTimer);
+        introCollapseCleanupTimer = null;
+      }
+      mainNav?.classList.remove("is-intro-expanded", "is-intro-collapsing");
+    }
+
+    if (mainNav?.classList.contains("is-intro-expanded")) {
+      const isDesktop = window.matchMedia("(min-width: 769px)").matches;
+      const currentPath = window.location.pathname.replace(/\/+$/, "") || "/";
+      if (isDesktop && currentPath === "/") {
+        introTimer = window.setTimeout(() => {
+          introTimer = null;
+          mainNav.classList.add("is-intro-collapsing");
+          mainNav.classList.remove("is-intro-expanded");
+          introCollapseCleanupTimer = window.setTimeout(() => {
+            introCollapseCleanupTimer = null;
+            mainNav.classList.remove("is-intro-collapsing");
+          }, 1450);
+        }, 2000);
+      } else {
+        clearIntroExpanded();
+      }
+    }
+
     function applyActiveState(pathname: string) {
       const norm = normalizePath(pathname);
+      if (norm !== "/") {
+        clearIntroExpanded();
+      }
       const activePath = norm === "/" ? "/approach" : norm;
 
       navPills.forEach((pill) => {
