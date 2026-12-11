@@ -79,10 +79,9 @@ export const inquirySubmissionType = defineType({
     select: {
       name: "name",
       email: "email",
-      budget: "budget",
       submittedAt: "submittedAt",
     },
-    prepare({ name, email, budget, submittedAt }) {
+    prepare({ name, email, submittedAt }) {
       const date = submittedAt
         ? new Date(submittedAt).toLocaleDateString("en-US", {
             month: "short",
@@ -90,7 +89,7 @@ export const inquirySubmissionType = defineType({
             year: "numeric",
           })
         : "";
-      const meta = [email, budget, date].filter(Boolean).join(" · ");
+      const meta = [email, date].filter(Boolean).join(" · ");
       return {
         title: name || "Untitled Inquiry",
         subtitle: meta,
