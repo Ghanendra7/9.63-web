@@ -309,6 +309,17 @@ const isCol3 = initialColView === "3";
     background-color: var(--color-pill-frame);
   }
 
+  :global(body.is-studio-open) .brand-pill {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  :global(body.is-studio-open) .column-switcher,
+  :global(body.is-studio-open) .journal-filters-desktop {
+    opacity: 0;
+    pointer-events: none;
+  }
+
   .brand-logo {
     width: 100%;
     height: 14px;
@@ -1168,6 +1179,7 @@ const isCol3 = initialColView === "3";
 
 <script>
   import { initAudioPlayer } from "../scripts/audio";
+  import { initStudioWidgets } from "../scripts/studioWidget";
 
   function setupNav() {
     const mainNav = document.getElementById("main-nav");
@@ -1274,9 +1286,72 @@ const isCol3 = initialColView === "3";
       mobileMenuCloseBtn.addEventListener("click", closeMobileMenu);
     }
 
+    const studioOverlay = document.getElementById("studio-overlay");
+    const studioBackdrop = document.getElementById("studio-overlay-backdrop");
+    const studioNavPill = document.querySelector<HTMLAnchorElement>('#main-nav a.nav-pill[data-nav-key="studio"]');
+    let isStudioOpen = false;
+
+    function openStudioOverlay() {
+      if (!studioOverlay || !window.matchMedia("(min-width: 769px)").matches) return;
+      clearIntroExpanded();
+      isStudioOpen = true;
+      studioOverlay.classList.add("is-open");
+      studioOverlay.setAttribute("aria-hidden", "false");
+      document.body.classList.add("is-studio-open");
+
+      navPills.forEach((pill) => {
+        pill.classList.toggle("is-active", pill.dataset.navKey === "studio");
+      });
+    }
+
+    function closeStudioOverlay(restoreNav = true) {
+      if (!studioOverlay || !isStudioOpen) return;
+      isStudioOpen = false;
+      studioOverlay.classList.remove("is-open");
+      studioOverlay.setAttribute("aria-hidden", "true");
+      document.body.classList.remove("is-studio-open");
+
+      if (restoreNav) {
+        applyActiveState(window.location.pathname);
+      }
+    }
+
+    if (studioNavPill) {
+      studioNavPill.addEventListener("click", (e) => {
+        if (window.matchMedia("(min-width: 769px)").matches) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (isStudioOpen) {
+            closeStudioOverlay(true);
+          } else {
+            openStudioOverlay();
+          }
+        }
+      });
+    }
+
+    if (studioBackdrop) {
+      studioBackdrop.addEventListener("click", () => closeStudioOverlay(true));
+    }
+
+    if (studioOverlay) {
+      studioOverlay.addEventListener("click", (e) => {
+        const target = e.target as HTMLElement | null;
+        if (!target) return;
+        if (target.closest("[data-studio-close-trigger]")) {
+          closeStudioOverlay(false);
+          return;
+        }
+        if (!target.closest(".studio-panel")) {
+          closeStudioOverlay(true);
+        }
+      });
+    }
+
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeMobileMenu();
+        closeStudioOverlay(true);
       }
     });
 
@@ -1402,6 +1477,10 @@ const isCol3 = initialColView === "3";
 
     navPills.forEach((pill) => {
       pill.addEventListener("click", () => {
+        if (pill.dataset.navKey === "studio" && window.matchMedia("(min-width: 769px)").matches) {
+          return;
+        }
+        closeStudioOverlay(false);
         const href = pill.getAttribute("href") || "/";
         applyActiveState(href);
       });
@@ -1417,6 +1496,7 @@ const isCol3 = initialColView === "3";
 
     if (brandLink) {
       brandLink.addEventListener("click", () => {
+        closeStudioOverlay(false);
         applyActiveState("/");
       });
     }
@@ -1468,16 +1548,30 @@ const isCol3 = initialColView === "3";
     (window as any).syncSwitcherState = syncSwitcherState;
 
     (window as any).syncNavState = applyActiveState;
+    (window as any).openStudioOverlay = openStudioOverlay;
+    (window as any).closeStudioOverlay = closeStudioOverlay;
     applyActiveState(window.location.pathname);
+
+    if (
+      window.matchMedia("(min-width: 769px)").matches &&
+      new URLSearchParams(window.location.search).get("studio") === "1"
+    ) {
+      openStudioOverlay();
+      const url = new URL(window.location.href);
+      url.searchParams.delete("studio");
+      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+    }
   }
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", () => {
       setupNav();
       initAudioPlayer();
+      initStudioWidgets();
     });
   } else {
     setupNav();
     initAudioPlayer();
+    initStudioWidgets();
   }
 </script>

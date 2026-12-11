@@ -4,6 +4,7 @@ import { initProjectGalleries } from "./projectGalleries";
 import { initJournalPage } from "./journalPage";
 import { initFeedViewSwitcher } from "./feedViewSwitcher";
 import { initInquirePage } from "./inquirePage";
+import { initStudioWidgets } from "./studioWidget";
 
 export function initPageTransitions() {
   barba.init({
@@ -99,6 +100,7 @@ export function initPageTransitions() {
     initJournalPage();
     initFeedViewSwitcher();
     initInquirePage();
+    initStudioWidgets();
 
     return Promise.all(stylePromises);
   });

@@ -1,0 +1,88 @@
+---
+import { getStudioData } from "../lib/studio";
+import StudioContent from "./StudioContent.astro";
+
+const studio = await getStudioData();
+---
+
+<div
+  class="studio-overlay"
+  id="studio-overlay"
+  aria-hidden="true"
+  role="dialog"
+  aria-label="9.63 Studio"
+>
+  <div class="studio-overlay-backdrop" id="studio-overlay-backdrop"></div>
+  <div class="studio-overlay-inner">
+    <div class="studio-overlay-left">
+      <StudioContent studio={studio} variant="desktop" />
+    </div>
+  </div>
+</div>
+
+<style>
+  .studio-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 998;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    transition: opacity 0.28s var(--ease-expo), visibility 0.28s var(--ease-expo);
+  }
+
+  .studio-overlay::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .studio-overlay.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .studio-overlay-backdrop {
+    position: fixed;
+    inset: 0;
+    background-color: rgba(255, 255, 255, 0.55);
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    cursor: default;
+  }
+
+  .studio-overlay-inner {
+    position: relative;
+    z-index: 1;
+    max-width: calc(var(--max-content-width) + (var(--pad) * 2));
+    margin-left: auto;
+    margin-right: auto;
+    padding: var(--header-top) var(--pad) var(--pad);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: 100%;
+    pointer-events: none;
+  }
+
+  .studio-overlay-left {
+    grid-column: 1;
+    pointer-events: auto;
+    transform: translateY(-6px);
+    transition: transform 0.35s var(--ease-expo);
+  }
+
+  .studio-overlay.is-open .studio-overlay-left {
+    transform: translateY(0);
+  }
+
+  @media (max-width: 768px) {
+    .studio-overlay {
+      display: none !important;
+    }
+  }
+</style>

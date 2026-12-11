@@ -1,33 +1,33 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import StudioContent from "../components/StudioContent.astro";
+import { getStudioData } from "../lib/studio";
+
+const studio = await getStudioData();
 ---
 
 <Layout title="9.63 | Studio" namespace="studio">
-  <div class="page-container page-content">
-    <div class="content-wrapper">
-      <h1 class="page-title">Studio</h1>
-    </div>
+  <div class="studio-page-container page-container">
+    <StudioContent studio={studio} variant="mobile" />
   </div>
 </Layout>
 
 <style>
-  .page-content {
+  .studio-page-container {
     min-height: 100dvh;
-    padding-top: calc(var(--header-top) + var(--header-height) + 60px);
-    padding-bottom: 80px;
-  }
-
-  .content-wrapper {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .page-title {
-    font-size: var(--text-size);
-    font-weight: 400;
-    letter-spacing: var(--text-tracking);
-    text-transform: uppercase;
-    color: var(--color-text-muted);
+    padding-top: calc(var(--pad) + var(--header-height) + 2px);
+    padding-bottom: calc(var(--pad) + 38px);
   }
 </style>
+
+<script>
+  import { initStudioWidgets } from "../scripts/studioWidget";
+
+  if (typeof window !== "undefined") {
+    if (window.matchMedia("(min-width: 769px)").matches) {
+      window.location.replace("/?studio=1");
+    } else {
+      initStudioWidgets();
+    }
+  }
+</script>

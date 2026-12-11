@@ -31,6 +31,10 @@ export default defineConfig({
               S,
               context,
             }),
+            S.listItem()
+              .title("Studio")
+              .id("studioPage")
+              .child(S.document().schemaType("studioPage").documentId("studioPage")),
             orderableDocumentListDeskItem({
               type: "journal",
               title: "Journals",
@@ -57,6 +61,7 @@ export default defineConfig({
                   "gallery",
                   "journal",
                   "approachStep",
+                  "studioPage",
                   "siteAudio",
                   "footer",
                   "inquirePage",

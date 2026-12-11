@@ -4,6 +4,7 @@ import { audioType } from "./audio";
 import { galleryType } from "./gallery";
 import { footerType } from "./footer";
 import { approachStepType } from "./approachStep";
+import { studioPageType } from "./studio";
 import { inquirePageType } from "./inquire";
 import { inquirySubmissionType } from "./inquirySubmission";
 
@@ -14,6 +15,7 @@ export const schemaTypes = [
   audioType,
   footerType,
   approachStepType,
+  studioPageType,
   inquirePageType,
   inquirySubmissionType,
 ];
