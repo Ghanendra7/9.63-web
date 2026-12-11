@@ -199,7 +199,7 @@ export const POST: APIRoute = async ({ request }) => {
         from: fromEmail,
         to: [toEmail],
         replyTo: email || undefined,
-        subject: `New Inquiry from ${name || "Client"}${budget ? ` (${budget})` : ""}`,
+        subject: `New Inquiry from ${name || "Client"}`,
         text: buildEmailText({
           name,
           email,
