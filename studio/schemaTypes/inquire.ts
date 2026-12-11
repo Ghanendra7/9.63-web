@@ -42,46 +42,46 @@ export const inquirePageType = defineType({
   fields: [
     defineField({
       name: "introText",
-      title: "Intro Copy",
+      title: "Intro",
       type: "text",
       rows: 5,
       initialValue:
         "Our studio aims to build a community full of multitudes. Our work is steeped in design-thinking and we’re equipped to help you incubate your ideas no matter what stage you’re at. As a malleable entity of creativity and research, we dig deeply into the details and chase what feels magnetic. Whatever your medium of choice is, tell us more about who you are and what you envision.",
       validation: (rule) => rule.required(),
     }),
-    createFieldConfig("nameField", "Name Field", "Name", "Name", true),
-    createFieldConfig("emailField", "Email Field", "Email", "Email", true),
+    createFieldConfig("nameField", "Name", "Name", "Name", true),
+    createFieldConfig("emailField", "Email", "Email", "Email", true),
     createFieldConfig(
       "websiteField",
-      "Website / Instagram Field",
+      "Website / Instagram",
       "Website or Instagram",
       "Website or Instagram",
       false,
     ),
     createFieldConfig(
       "projectField",
-      "Project Description Field",
+      "Project",
       "What are you looking to create?",
       "Describe your project",
       true,
     ),
     createFieldConfig(
       "stageField",
-      "Stage Field",
+      "Stage",
       "What stage are you at?",
       "Whether you’re starting something new, evolving your brand, creating a new website or campaign assets, or still exploring, we’d like to hear more.",
       false,
     ),
     createFieldConfig(
       "timelineField",
-      "Timeline Field",
+      "Timeline",
       "Desired timeline.",
       "January 2027 or flexible",
       false,
     ),
     defineField({
       name: "budgetField",
-      title: "Budget Field",
+      title: "Budget",
       type: "object",
       options: { collapsible: true, collapsed: false },
       fields: [
@@ -100,7 +100,7 @@ export const inquirePageType = defineType({
         }),
         defineField({
           name: "options",
-          title: "Budget Tiers",
+          title: "Options",
           type: "array",
           of: [{ type: "string" }],
           initialValue: [
@@ -114,7 +114,7 @@ export const inquirePageType = defineType({
     }),
     defineField({
       name: "submitLabel",
-      title: "Submit Button Label",
+      title: "Submit Label",
       type: "string",
       initialValue: "Submit",
       validation: (rule) => rule.required(),
@@ -130,12 +130,21 @@ export const inquirePageType = defineType({
     }),
     defineField({
       name: "recipientEmail",
-      title: "Notification Recipient Email",
+      title: "Recipient Email(s)",
       type: "string",
-      description:
-        "Email address that receives inquiries (defaults to INQUIRE_TO_EMAIL or ghanendrasahu7@gmail.com).",
       initialValue: "ghanendrasahu7@gmail.com",
-      validation: (rule) => rule.email().warning("Enter a valid email address"),
+      validation: (rule) =>
+        rule.custom((val) => {
+          if (!val || typeof val !== "string") return true;
+          const emails = val
+            .split(",")
+            .map((e) => e.trim())
+            .filter(Boolean);
+          const invalid = emails.find(
+            (e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e),
+          );
+          return invalid ? `Invalid email: ${invalid}` : true;
+        }),
     }),
   ],
   preview: {

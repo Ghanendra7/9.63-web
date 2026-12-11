@@ -179,10 +179,16 @@ export const POST: APIRoute = async ({ request }) => {
   const resendApiKey = getEnv("RESEND_API_KEY");
   const fromEmail =
     getEnv("RESEND_FROM_EMAIL") || "9.63 Studio <onboarding@resend.dev>";
-  const toEmail =
-    getEnv("INQUIRE_TO_EMAIL") ||
+  const rawRecipients =
     config.recipientEmail ||
+    getEnv("INQUIRE_TO_EMAIL") ||
     "ghanendrasahu7@gmail.com";
+  const toEmails = rawRecipients
+    .split(",")
+    .map((addr) => addr.trim())
+    .filter((addr) => EMAIL_RE.test(addr));
+  const finalRecipients =
+    toEmails.length > 0 ? toEmails : ["ghanendrasahu7@gmail.com"];
 
   let emailStatus: "sent" | "failed" | "skipped" = "skipped";
   let emailId = "";
@@ -193,7 +199,7 @@ export const POST: APIRoute = async ({ request }) => {
       const resend = new Resend(resendApiKey);
       const { data, error } = await resend.emails.send({
         from: fromEmail,
-        to: [toEmail],
+        to: finalRecipients,
         replyTo: email || undefined,
         subject: `New Inquiry from ${name || "Client"}`,
         text: buildEmailText({
