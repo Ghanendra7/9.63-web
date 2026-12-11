@@ -3,6 +3,7 @@ import { gsap } from "gsap";
 import { initProjectGalleries } from "./projectGalleries";
 import { initJournalPage } from "./journalPage";
 import { initFeedViewSwitcher } from "./feedViewSwitcher";
+import { initInquirePage } from "./inquirePage";
 
 export function initPageTransitions() {
   barba.init({
@@ -97,6 +98,7 @@ export function initPageTransitions() {
     initProjectGalleries();
     initJournalPage();
     initFeedViewSwitcher();
+    initInquirePage();
 
     return Promise.all(stylePromises);
   });

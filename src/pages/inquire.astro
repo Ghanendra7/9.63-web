@@ -1,33 +1,593 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import EditorialFooter from "../components/EditorialFooter.astro";
+import { getInquirePage } from "../lib/inquire";
+
+export const prerender = false;
+
+const inquire = await getInquirePage();
 ---
 
 <Layout title="9.63 | Inquire" namespace="inquire">
-  <div class="page-container page-content">
-    <div class="content-wrapper">
-      <h1 class="page-title">Inquire</h1>
+  <div class="inquire-container" id="inquire-page-root">
+    <section class="inquire-layout" aria-label="Studio Inquiry">
+      <div class="inquire-intro-col">
+        <p class="inquire-intro">{inquire.introText}</p>
+      </div>
+
+      <div class="inquire-form-col">
+        <div class="inquire-form-panel" id="inquire-form-panel">
+          <form class="inquire-form" id="inquire-form" novalidate>
+            <div class="hp-field" aria-hidden="true">
+              <label for="inquire-company">Company</label>
+              <input
+                type="text"
+                id="inquire-company"
+                name="company"
+                tabindex="-1"
+                autocomplete="off"
+              />
+            </div>
+
+            <div class="form-row">
+              <label for="inquire-name" class="field-label">
+                {inquire.nameField.label}
+              </label>
+              <input
+                type="text"
+                id="inquire-name"
+                name="name"
+                class="pill-input"
+                placeholder={inquire.nameField.placeholder}
+                autocomplete="name"
+                data-required={inquire.nameField.required ? "true" : undefined}
+                required={inquire.nameField.required}
+              />
+            </div>
+
+            <div class="form-row">
+              <label for="inquire-email" class="field-label">
+                {inquire.emailField.label}
+              </label>
+              <input
+                type="email"
+                id="inquire-email"
+                name="email"
+                class="pill-input"
+                placeholder={inquire.emailField.placeholder}
+                autocomplete="email"
+                data-required={inquire.emailField.required ? "true" : undefined}
+                required={inquire.emailField.required}
+              />
+            </div>
+
+            <div class="form-row">
+              <label for="inquire-website" class="field-label">
+                {inquire.websiteField.label}
+              </label>
+              <input
+                type="text"
+                id="inquire-website"
+                name="website"
+                class="pill-input"
+                placeholder={inquire.websiteField.placeholder}
+                autocomplete="url"
+                data-required={inquire.websiteField.required ? "true" : undefined}
+                required={inquire.websiteField.required}
+              />
+            </div>
+
+            <div class="form-row">
+              <label for="inquire-project" class="field-label">
+                {inquire.projectField.label}
+              </label>
+              <textarea
+                id="inquire-project"
+                name="project"
+                class="card-textarea"
+                placeholder={inquire.projectField.placeholder}
+                data-required={inquire.projectField.required ? "true" : undefined}
+                required={inquire.projectField.required}
+              ></textarea>
+            </div>
+
+            <div class="form-row">
+              <label for="inquire-stage" class="field-label">
+                {inquire.stageField.label}
+              </label>
+              <textarea
+                id="inquire-stage"
+                name="stage"
+                class="card-textarea"
+                placeholder={inquire.stageField.placeholder}
+                data-required={inquire.stageField.required ? "true" : undefined}
+                required={inquire.stageField.required}
+              ></textarea>
+            </div>
+
+            <div class="form-row">
+              <label for="inquire-timeline" class="field-label">
+                {inquire.timelineField.label}
+              </label>
+              <input
+                type="text"
+                id="inquire-timeline"
+                name="timeline"
+                class="pill-input"
+                placeholder={inquire.timelineField.placeholder}
+                data-required={inquire.timelineField.required ? "true" : undefined}
+                required={inquire.timelineField.required}
+              />
+            </div>
+
+            <div class="form-row">
+              <span class="field-label" id="budget-group-label">
+                {inquire.budgetField.label}
+              </span>
+              <div
+                class="budget-options"
+                role="radiogroup"
+                aria-labelledby="budget-group-label"
+                data-budget-group
+                data-required={inquire.budgetField.required ? "true" : "false"}
+              >
+                {inquire.budgetField.options.map((option) => (
+                  <label class="budget-pill">
+                    <input
+                      type="radio"
+                      name="budget"
+                      value={option}
+                      class="sr-only"
+                    />
+                    <span class="budget-dot" aria-hidden="true"></span>
+                    <span class="budget-label-text">{option}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div class="submit-row">
+              <div class="submit-stack">
+                <button
+                  type="submit"
+                  class="submit-pill"
+                  id="inquire-submit-btn"
+                >
+                  {inquire.submitLabel}
+                </button>
+                <p
+                  class="form-feedback is-hidden"
+                  id="inquire-feedback"
+                  role="alert"
+                  aria-live="polite"
+                ></p>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div
+          class="inquire-success-panel is-hidden"
+          id="inquire-success-panel"
+          aria-live="polite"
+        >
+          <p class="success-message" id="inquire-success-message">
+            {inquire.successMessage}
+          </p>
+          <button
+            type="button"
+            class="reset-pill"
+            id="inquire-reset-btn"
+          >
+            Send another inquiry
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="inquire-footer-wrapper">
+      <EditorialFooter />
     </div>
   </div>
 </Layout>
 
 <style>
-  .page-content {
+  .inquire-container {
+    width: 100%;
     min-height: 100dvh;
-    padding-top: calc(var(--header-top) + var(--header-height) + 60px);
-    padding-bottom: 80px;
+    padding-top: calc(var(--header-top) + var(--header-height) + 46px);
+    padding-bottom: var(--pad);
+    padding-left: var(--pad);
+    padding-right: var(--pad);
+    max-width: calc(var(--max-content-width) + (var(--pad) * 2));
+    margin-left: auto;
+    margin-right: auto;
   }
 
-  .content-wrapper {
+  .inquire-layout {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    align-items: start;
+    width: 100%;
+  }
+
+  .inquire-intro-col {
+    padding-right: 48px;
+    min-width: 0;
+  }
+
+  .inquire-intro {
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1.25;
+    letter-spacing: 0.54px;
+    color: var(--color-text-primary);
+    max-width: 660px;
+    margin: 0;
+  }
+
+  .inquire-form-col {
+    min-width: 0;
+  }
+
+  .inquire-form {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 8px;
+    width: 100%;
+    position: relative;
   }
 
-  .page-title {
+  .hp-field {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .form-row {
+    display: grid;
+    grid-template-columns: 25% 1fr;
+    gap: var(--gutter);
+    align-items: start;
+    width: 100%;
+  }
+
+  .field-label {
     font-size: var(--text-size);
     font-weight: 400;
+    line-height: var(--text-leading);
     letter-spacing: var(--text-tracking);
-    text-transform: uppercase;
-    color: var(--color-text-muted);
+    color: var(--color-text-primary);
+    padding-top: 6px;
+    padding-right: 8px;
+  }
+
+  .pill-input {
+    width: 100%;
+    height: 30px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-pill-light);
+    border: 1px solid transparent;
+    padding: 0 14px;
+    font-family: var(--font-primary);
+    font-size: var(--text-size);
+    font-weight: 400;
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    color: var(--color-text-primary);
+    outline: none;
+    transition:
+      background-color 0.2s var(--ease-expo),
+      border-color 0.2s var(--ease-expo);
+  }
+
+  .card-textarea {
+    width: 100%;
+    min-height: 168px;
+    border-radius: 15px;
+    background-color: var(--color-pill-light);
+    border: 1px solid transparent;
+    padding: 12px 14px;
+    font-family: var(--font-primary);
+    font-size: var(--text-size);
+    font-weight: 400;
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    color: var(--color-text-primary);
+    outline: none;
+    resize: vertical;
+    transition:
+      background-color 0.2s var(--ease-expo),
+      border-color 0.2s var(--ease-expo);
+  }
+
+  .pill-input::placeholder,
+  .card-textarea::placeholder {
+    color: var(--color-gris-03);
+    opacity: 0.7;
+  }
+
+  .pill-input:focus,
+  .card-textarea:focus {
+    background-color: var(--color-pill-frame);
+    border-color: var(--color-border);
+  }
+
+  .pill-input.is-invalid,
+  .card-textarea.is-invalid {
+    background-color: var(--color-red-pill);
+    border-color: rgba(255, 31, 31, 0.28);
+  }
+
+  .budget-options {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 2px 0;
+    border-radius: 15px;
+    transition: background-color 0.2s var(--ease-expo);
+  }
+
+  .budget-options.is-invalid .budget-pill {
+    background-color: var(--color-red-pill);
+  }
+
+  .budget-pill {
+    height: 30px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-pill-light);
+    padding: 0 14px 0 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-size: var(--text-size);
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    color: var(--color-gris-03);
+    user-select: none;
+    transition:
+      background-color 0.2s var(--ease-expo),
+      color 0.2s var(--ease-expo);
+  }
+
+  @media (hover: hover) {
+    .budget-pill:hover {
+      background-color: var(--color-pill-frame);
+      color: var(--color-text-primary);
+    }
+  }
+
+  .budget-pill:has(input:focus-visible) {
+    outline: 1px solid rgba(0, 0, 0, 0.25);
+    outline-offset: 2px;
+  }
+
+  .budget-dot {
+    width: var(--dot-size);
+    height: var(--dot-size);
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.9);
+    flex-shrink: 0;
+    transition: background-color 0.2s var(--ease-expo);
+  }
+
+  .budget-pill.is-selected,
+  .budget-pill:has(input:checked) {
+    background-color: var(--color-pill-active);
+    color: var(--color-text-primary);
+  }
+
+  .budget-pill.is-selected .budget-dot,
+  .budget-pill:has(input:checked) .budget-dot {
+    background-color: var(--color-text-primary);
+  }
+
+  .submit-row {
+    display: grid;
+    grid-template-columns: 25% 1fr;
+    gap: var(--gutter);
+    margin-top: 4px;
+    width: 100%;
+  }
+
+  .submit-stack {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .submit-pill {
+    width: 100%;
+    height: 32px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-pill-light);
+    color: var(--color-text-primary);
+    font-family: var(--font-primary);
+    font-size: var(--text-size);
+    font-weight: 400;
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    border: none;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      background-color 0.2s var(--ease-expo),
+      transform 0.15s var(--ease-expo),
+      opacity 0.2s ease;
+  }
+
+  @media (hover: hover) {
+    .submit-pill:hover:not(:disabled) {
+      background-color: var(--color-pill-active);
+    }
+  }
+
+  .submit-pill:active:not(:disabled) {
+    transform: scale(0.99);
+  }
+
+  .submit-pill.is-sending,
+  .submit-pill:disabled {
+    background-color: var(--color-pill-active);
+    opacity: 0.7;
+    cursor: wait;
+  }
+
+  .form-feedback {
+    font-size: var(--text-size);
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    color: var(--color-red);
+    margin: 0;
+    padding-left: 14px;
+  }
+
+  .inquire-success-panel {
+    display: grid;
+    grid-template-columns: 25% 1fr;
+    gap: var(--gutter);
+    align-items: start;
+    width: 100%;
+  }
+
+  .success-message {
+    grid-column: 2;
+    font-size: 18px;
+    line-height: 1.25;
+    letter-spacing: 0.54px;
+    color: var(--color-text-primary);
+    margin: 0;
+  }
+
+  .reset-pill {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 16px;
+    height: 30px;
+    padding: 0 18px;
+    border-radius: var(--radius-pill);
+    background-color: var(--color-pill-light);
+    color: var(--color-text-primary);
+    font-family: var(--font-primary);
+    font-size: var(--text-size);
+    letter-spacing: var(--text-tracking);
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease-expo);
+  }
+
+  @media (hover: hover) {
+    .reset-pill:hover {
+      background-color: var(--color-pill-active);
+    }
+  }
+
+  .is-hidden {
+    display: none !important;
+  }
+
+  .inquire-footer-wrapper {
+    width: 100%;
+    margin-top: 160px;
+  }
+
+  @media (max-width: 900px) {
+    .inquire-container {
+      padding-top: calc(var(--header-top) + var(--header-height) + 28px);
+    }
+
+    .inquire-layout {
+      grid-template-columns: 1fr;
+      gap: 32px;
+    }
+
+    .inquire-intro-col {
+      padding-right: 0;
+    }
+
+    .form-row {
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+
+    .field-label {
+      padding-top: 0;
+      padding-right: 0;
+    }
+
+    .inquire-form {
+      gap: 16px;
+    }
+
+    .submit-row {
+      grid-template-columns: 1fr;
+      margin-top: 6px;
+    }
+
+    .submit-stack {
+      grid-column: 1;
+    }
+
+    .inquire-success-panel {
+      grid-template-columns: 1fr;
+    }
+
+    .success-message,
+    .reset-pill {
+      grid-column: 1;
+    }
+
+    .inquire-footer-wrapper {
+      margin-top: 80px;
+    }
+  }
+
+  @media (max-width: 768px) {
+    .inquire-intro,
+    .success-message {
+      font-size: 15px;
+      line-height: 1.25;
+      letter-spacing: 0.45px;
+      max-width: 100%;
+    }
+
+    .card-textarea {
+      min-height: 180px;
+    }
   }
 </style>
+
+<script>
+  import { initInquirePage } from "../scripts/inquirePage";
+
+  if (typeof window !== "undefined") {
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initInquirePage);
+    } else {
+      initInquirePage();
+    }
+    document.addEventListener("astro:page-load", initInquirePage);
+  }
+</script>

@@ -45,11 +45,23 @@ export default defineConfig({
               .title("Footer")
               .id("footer")
               .child(S.document().schemaType("footer").documentId("footer")),
+            S.listItem()
+              .title("Inquire")
+              .id("inquirePage")
+              .child(S.document().schemaType("inquirePage").documentId("inquirePage")),
+            S.documentTypeListItem("inquirySubmission").title("Inquiries"),
             ...S.documentTypeListItems().filter(
               (listItem) =>
-                !["project", "gallery", "journal", "approachStep", "siteAudio", "footer"].includes(
-                  listItem.getId() || ""
-                )
+                ![
+                  "project",
+                  "gallery",
+                  "journal",
+                  "approachStep",
+                  "siteAudio",
+                  "footer",
+                  "inquirePage",
+                  "inquirySubmission",
+                ].includes(listItem.getId() || "")
             ),
           ]);
       },
