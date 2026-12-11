@@ -87,12 +87,8 @@ function buildEmailHtml(data: {
     .map(
       ([label, val]) => `
         <tr>
-          <td style="padding: 12px 16px 12px 0; vertical-align: top; color: #828282; font-size: 13px; width: 210px; border-bottom: 1px solid #efefef;">
-            ${escapeHtml(label)}
-          </td>
-          <td style="padding: 12px 0; vertical-align: top; color: #000000; font-size: 13px; line-height: 1.5; white-space: pre-wrap; border-bottom: 1px solid #efefef;">
-            ${escapeHtml(val)}
-          </td>
+          <td valign="top" style="padding: 12px 16px 12px 0; vertical-align: top; color: #828282; font-size: 13px; line-height: 1.5; width: 210px; border-bottom: 1px solid #efefef;">${escapeHtml(label)}</td>
+          <td valign="top" style="padding: 12px 0; vertical-align: top; color: #000000; font-size: 13px; line-height: 1.5; white-space: pre-wrap; border-bottom: 1px solid #efefef;">${escapeHtml(val)}</td>
         </tr>`,
     )
     .join("");
