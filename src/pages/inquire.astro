@@ -210,6 +210,7 @@ const inquire = await getInquirePage();
     gap: 0;
     align-items: start;
     width: 100%;
+    min-height: calc(100dvh - (var(--header-top) + var(--header-height) + 46px));
   }
 
   .inquire-intro-col {
@@ -521,6 +522,11 @@ const inquire = await getInquirePage();
     .inquire-layout {
       grid-template-columns: 1fr;
       gap: 32px;
+      min-height: calc(100dvh - (var(--header-top) + var(--header-height) + 28px));
+    }
+
+    .submit-pill {
+      background-color: var(--color-pill-active);
     }
 
     .inquire-intro-col {

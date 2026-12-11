@@ -75,7 +75,7 @@ export const inquirePageType = defineType({
     createFieldConfig(
       "timelineField",
       "Timeline Field",
-      "Desired launch date or timeline.",
+      "Desired timeline.",
       "January 2027 or flexible",
       false,
     ),

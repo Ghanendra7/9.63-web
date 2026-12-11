@@ -36,7 +36,7 @@ export const DEFAULT_INQUIRE: InquirePageData = {
     required: false,
   },
   timelineField: {
-    label: "Desired launch date or timeline.",
+    label: "Desired timeline.",
     placeholder: "January 2027 or flexible",
     required: false,
   },
