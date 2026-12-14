@@ -92,18 +92,36 @@ const initialThumbSlots = hasMultipleImages
     <div class="journal-media-stage">
       <div class="journal-active-group">
         <div class="journal-active-frame" data-active-frame>
-          {resolvedImages.map((img, imgIdx) => (
-            <img
-              src={img.src}
-              data-thumb-src={img.thumbSrc}
-              alt={img.alt}
-              class={`journal-slide-img ${imgIdx === 0 ? "is-active" : ""}`}
-              data-slide-index={imgIdx}
-              style={`object-position: ${img.objectPosition};`}
-              loading={index < 2 && imgIdx === 0 ? "eager" : "lazy"}
-              decoding="async"
-            />
-          ))}
+          <div class="journal-slides-track" data-slides-track>
+            {resolvedImages.map((img, imgIdx) => (
+              <img
+                src={img.src}
+                data-thumb-src={img.thumbSrc}
+                alt={img.alt}
+                class={`journal-slide-img ${imgIdx === 0 ? "is-active" : ""}`}
+                data-slide-index={imgIdx}
+                style={`object-position: ${img.objectPosition};`}
+                loading={index < 2 && imgIdx === 0 ? "eager" : "lazy"}
+                decoding="async"
+              />
+            ))}
+          </div>
+
+          {hasMultipleImages && (
+            <div class="journal-mobile-dots" aria-label="Slide pagination">
+              {resolvedImages.map((_, dotIdx) => (
+                <button
+                  type="button"
+                  class={`journal-dot ${dotIdx === 0 ? "is-active" : ""}`}
+                  data-dot-index={dotIdx}
+                  aria-label={`Go to image ${dotIdx + 1} of ${totalSlides}`}
+                  aria-disabled={dotIdx === 0 ? "true" : undefined}
+                >
+                  <span class="journal-dot-icon" />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         <span class="journal-counter journal-active-counter" data-active-counter>
@@ -139,19 +157,6 @@ const initialThumbSlots = hasMultipleImages
         </div>
       )}
     </div>
-
-    {hasMultipleImages && (
-      <div class="journal-mobile-dots" aria-label="Slide pagination">
-        {resolvedImages.map((_, dotIdx) => (
-          <button
-            type="button"
-            class={`journal-dot ${dotIdx === 0 ? "is-active" : ""}`}
-            data-dot-index={dotIdx}
-            aria-label={`Go to image ${dotIdx + 1} of ${totalSlides}`}
-          />
-        ))}
-      </div>
-    )}
   </div>
 </article>
 
@@ -288,23 +293,24 @@ const initialThumbSlots = hasMultipleImages
     touch-action: pan-y;
   }
 
+  .journal-slides-track {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    gap: 6px;
+    transition: transform 0.666s cubic-bezier(0.57, 0, 0, 1);
+    will-change: transform;
+  }
+
   .journal-slide-img {
-    position: absolute;
-    inset: 0;
+    flex: 0 0 100%;
     width: 100%;
     height: 100%;
     object-fit: cover;
     border-radius: var(--radius-card);
-    opacity: 0;
     pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
-    transition: opacity 0.35s var(--ease-nav);
-  }
-
-  .journal-slide-img.is-active {
-    opacity: 1;
-    z-index: 1;
   }
 
   .journal-counter {
@@ -416,28 +422,87 @@ const initialThumbSlots = hasMultipleImages
     }
 
     .journal-mobile-dots {
-      order: 2;
-      width: 100%;
+      --carousel-dot-size: 8px;
+      --carousel-autoplay-duration: 4500ms;
+      position: absolute;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 10;
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: 7px;
-      margin-top: 20px;
+      width: fit-content;
+      padding: var(--carousel-dot-size);
+      gap: calc(var(--carousel-dot-size) * 1.25);
+      border-radius: calc(var(--carousel-dot-size) * 0.75);
+      background-color: rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      pointer-events: none;
     }
 
     .journal-dot {
-      width: var(--dot-size);
-      height: var(--dot-size);
-      border-radius: 50%;
-      background-color: var(--color-text-muted);
+      appearance: none;
+      background: transparent;
       border: none;
       padding: 0;
+      margin: 0;
       cursor: pointer;
-      transition: background-color 0.2s ease, transform 0.2s ease;
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      pointer-events: auto;
     }
 
-    .journal-dot.is-active {
-      background-color: var(--color-gris-03);
+    .journal-dot-icon {
+      display: block;
+      position: relative;
+      overflow: hidden;
+      height: var(--carousel-dot-size);
+      width: var(--carousel-dot-size);
+      border-radius: calc(var(--carousel-dot-size) / 2);
+      background-color: #ffffff;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition:
+        background-color 0.35s ease,
+        width 0.666s cubic-bezier(0.57, 0, 0, 1);
+    }
+
+    .journal-dot.is-active .journal-dot-icon {
+      width: calc(var(--carousel-dot-size) * 3.5);
+      background-color: rgba(0, 0, 0, 0.22);
+    }
+
+    .journal-dot-icon::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      background-color: #ffffff;
+      transform-origin: left center;
+      transform: scaleX(0);
+    }
+
+    .journal-dot.is-active .journal-dot-icon::after {
+      animation: journal-dot-progress var(--carousel-autoplay-duration) linear forwards;
+    }
+
+    .journal-mobile-dots.is-paused .journal-dot.is-active .journal-dot-icon::after {
+      animation-play-state: paused;
+    }
+
+    @keyframes journal-dot-progress {
+      from {
+        transform: scaleX(0);
+      }
+      to {
+        transform: scaleX(1);
+      }
     }
 
     .journal-number {

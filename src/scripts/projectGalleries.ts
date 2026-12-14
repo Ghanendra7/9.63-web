@@ -21,30 +21,56 @@ export function initProjectGalleries() {
     if ((wrapper as any).__galleryInit) return;
     (wrapper as any).__galleryInit = true;
 
+    const track = wrapper.querySelector<HTMLElement>(".media-track");
     const slides = wrapper.querySelectorAll<HTMLElement>(".slide-image");
+    const dotsContainer = wrapper.querySelector<HTMLElement>(
+      ".media-dots-indicator",
+    );
     const dots =
       wrapper.querySelectorAll<HTMLButtonElement>(".indicator-dot");
     const total = slides.length;
+    const AUTOPLAY_MS = 4500;
 
     let currentIdx = 0;
     let lastSwipeAt = 0;
+    let autoplayTimer: number | null = null;
+    let isVisible = false;
+
+    function clearAutoplay() {
+      if (autoplayTimer !== null) {
+        window.clearTimeout(autoplayTimer);
+        autoplayTimer = null;
+      }
+    }
+
+    function scheduleAutoplay() {
+      clearAutoplay();
+      if (total <= 1 || !isVisible || document.hidden) return;
+      autoplayTimer = window.setTimeout(() => {
+        setSlide((currentIdx + 1) % total);
+      }, AUTOPLAY_MS);
+    }
 
     function setSlide(idx: number) {
       currentIdx = idx;
+      if (track) {
+        track.style.transform = `translate3d(calc(-${idx} * (100% + 6px)), 0, 0)`;
+      }
       slides.forEach((slide, i) => {
-        if (i === idx) {
-          slide.classList.add("is-active");
-        } else {
-          slide.classList.remove("is-active");
-        }
+        slide.classList.toggle("is-active", i === idx);
       });
       dots.forEach((dot, i) => {
+        dot.classList.remove("is-active");
         if (i === idx) {
+          // Force reflow so the CSS progress animation restarts cleanly from 0
+          void dot.offsetWidth;
           dot.classList.add("is-active");
+          dot.setAttribute("aria-disabled", "true");
         } else {
-          dot.classList.remove("is-active");
+          dot.removeAttribute("aria-disabled");
         }
       });
+      scheduleAutoplay();
     }
 
     // Touch / tablet: tap card to toggle scale
@@ -68,11 +94,6 @@ export function initProjectGalleries() {
     dots.forEach((dot) => {
       const dotIdx = Number(dot.dataset.dotIndex ?? 0);
 
-      dot.addEventListener("mouseenter", (e) => {
-        e.stopPropagation();
-        setSlide(dotIdx);
-      });
-
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -80,10 +101,29 @@ export function initProjectGalleries() {
       });
     });
 
-    // Desktop: Reset slide on mouse leave if device supports hover
-    wrapper.addEventListener("mouseleave", () => {
-      if (window.matchMedia("(hover: hover)").matches) {
-        setSlide(0);
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const entry = entries[0];
+        if (!entry) return;
+        isVisible = entry.isIntersecting;
+        dotsContainer?.classList.toggle("is-paused", !isVisible);
+        if (isVisible) {
+          scheduleAutoplay();
+        } else {
+          clearAutoplay();
+        }
+      },
+      { threshold: 0.2 },
+    );
+    observer.observe(wrapper);
+
+    document.addEventListener("visibilitychange", () => {
+      const paused = document.hidden || !isVisible;
+      dotsContainer?.classList.toggle("is-paused", paused);
+      if (paused) {
+        clearAutoplay();
+      } else {
+        scheduleAutoplay();
       }
     });
 

@@ -52,13 +52,18 @@ export function initJournalPage() {
     (card as any).__journalCarouselInit = true;
 
     const activeFrame = card.querySelector<HTMLElement>("[data-active-frame]");
+    const slidesTrack = card.querySelector<HTMLElement>("[data-slides-track]");
     const slides = Array.from(card.querySelectorAll<HTMLImageElement>(".journal-slide-img"));
     const activeCounter = card.querySelector<HTMLElement>("[data-active-counter]");
     const thumbItems = Array.from(card.querySelectorAll<HTMLElement>("[data-thumb-offset]"));
+    const dotsContainer = card.querySelector<HTMLElement>(".journal-mobile-dots");
     const dots = Array.from(card.querySelectorAll<HTMLButtonElement>(".journal-dot"));
 
     const total = slides.length;
     if (total <= 1) return;
+
+    const AUTOPLAY_MS = 4500;
+    const mobileQuery = window.matchMedia("(max-width: 768px)");
 
     const slideData = slides.map((img) => ({
       src: img.getAttribute("data-thumb-src") || img.getAttribute("src") || "",
@@ -67,16 +72,44 @@ export function initJournalPage() {
     }));
 
     let activeIdx = 0;
+    let autoplayTimer: number | null = null;
+    let isVisible = false;
+
+    function clearAutoplay() {
+      if (autoplayTimer !== null) {
+        window.clearTimeout(autoplayTimer);
+        autoplayTimer = null;
+      }
+    }
+
+    function scheduleAutoplay() {
+      clearAutoplay();
+      if (!mobileQuery.matches || !isVisible || document.hidden) return;
+      autoplayTimer = window.setTimeout(() => {
+        syncUI(activeIdx + 1);
+      }, AUTOPLAY_MS);
+    }
 
     function syncUI(nextIdx: number) {
       activeIdx = ((nextIdx % total) + total) % total;
+
+      if (slidesTrack) {
+        slidesTrack.style.transform = `translate3d(calc(-${activeIdx} * (100% + 6px)), 0, 0)`;
+      }
 
       slides.forEach((slide, i) => {
         slide.classList.toggle("is-active", i === activeIdx);
       });
 
       dots.forEach((dot, i) => {
-        dot.classList.toggle("is-active", i === activeIdx);
+        dot.classList.remove("is-active");
+        if (i === activeIdx) {
+          void dot.offsetWidth;
+          dot.classList.add("is-active");
+          dot.setAttribute("aria-disabled", "true");
+        } else {
+          dot.removeAttribute("aria-disabled");
+        }
       });
 
       if (activeCounter) {
@@ -103,6 +136,8 @@ export function initJournalPage() {
           thumbBtn.setAttribute("aria-label", `View image ${targetIdx + 1} of ${total}`);
         }
       });
+
+      scheduleAutoplay();
     }
 
     // Desktop: click any small inactive thumbnail to replace the active image
@@ -116,11 +151,45 @@ export function initJournalPage() {
 
     // Mobile: dot clicks
     dots.forEach((dot) => {
-      dot.addEventListener("click", () => {
+      dot.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         const target = Number(dot.dataset.dotIndex ?? 0);
         syncUI(target);
       });
     });
+
+    if (activeFrame) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isVisible = entry.isIntersecting;
+          const paused = !isVisible || !mobileQuery.matches || document.hidden;
+          dotsContainer?.classList.toggle("is-paused", paused);
+          if (!paused) {
+            scheduleAutoplay();
+          } else {
+            clearAutoplay();
+          }
+        },
+        { threshold: 0.2 }
+      );
+      observer.observe(activeFrame);
+
+      const updatePlayState = () => {
+        const paused = !isVisible || !mobileQuery.matches || document.hidden;
+        dotsContainer?.classList.toggle("is-paused", paused);
+        if (!paused) {
+          scheduleAutoplay();
+        } else {
+          clearAutoplay();
+        }
+      };
+
+      document.addEventListener("visibilitychange", updatePlayState);
+      mobileQuery.addEventListener("change", updatePlayState);
+    }
 
     // Mobile: infinite horizontal touch swipe on active frame
     if (activeFrame) {

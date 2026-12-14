@@ -54,58 +54,60 @@ const slug =
     >
       <div class="media-link">
         <div class="media-container">
-          {images.map((img, imgIndex) => {
-            const videoUrl =
-              img._type === "video" ? img.file?.asset?.url || "" : "";
-            const isVideo = Boolean(videoUrl);
+          <div class="media-track">
+            {images.map((img, imgIndex) => {
+              const videoUrl =
+                img._type === "video" ? img.file?.asset?.url || "" : "";
+              const isVideo = Boolean(videoUrl);
 
-            if (isVideo) {
-              const hasPosterAsset = Boolean(
-                img.poster?.asset?._id || img.poster?.asset?._ref,
-              );
-              const posterUrl = hasPosterAsset
-                ? urlFor(img.poster).width(1200).auto("format").url()
-                : img.poster?.asset?.url || undefined;
+              if (isVideo) {
+                const hasPosterAsset = Boolean(
+                  img.poster?.asset?._id || img.poster?.asset?._ref,
+                );
+                const posterUrl = hasPosterAsset
+                  ? urlFor(img.poster).width(1200).auto("format").url()
+                  : img.poster?.asset?.url || undefined;
+
+                return (
+                  <video
+                    src={videoUrl}
+                    poster={posterUrl}
+                    class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
+                    data-slide-index={imgIndex}
+                    autoplay
+                    loop
+                    muted
+                    playsinline
+                    preload="metadata"
+                    aria-label={img.title || `${project.title} slide ${imgIndex + 1}`}
+                  />
+                );
+              }
+
+              const hasAsset = Boolean(img.asset?._id || img.asset?._ref);
+              const imgUrl = hasAsset
+                ? urlFor(img).width(1200).auto("format").url()
+                : img.asset?.url || "";
+
+              const focalX =
+                img.hotspot?.x != null ? Math.round(img.hotspot.x * 100) : 50;
+              const focalY =
+                img.hotspot?.y != null ? Math.round(img.hotspot.y * 100) : 50;
+              const objectPosition = `${focalX}% ${focalY}%`;
 
               return (
-                <video
-                  src={videoUrl}
-                  poster={posterUrl}
+                <img
+                  src={imgUrl}
+                  alt={img.alt || `${project.title} slide ${imgIndex + 1}`}
                   class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
                   data-slide-index={imgIndex}
-                  autoplay
-                  loop
-                  muted
-                  playsinline
-                  preload="metadata"
-                  aria-label={img.title || `${project.title} slide ${imgIndex + 1}`}
+                  style={`object-position: ${objectPosition};`}
+                  loading={index < 2 && imgIndex === 0 ? "eager" : "lazy"}
+                  decoding="async"
                 />
               );
-            }
-
-            const hasAsset = Boolean(img.asset?._id || img.asset?._ref);
-            const imgUrl = hasAsset
-              ? urlFor(img).width(1200).auto("format").url()
-              : img.asset?.url || "";
-
-            const focalX =
-              img.hotspot?.x != null ? Math.round(img.hotspot.x * 100) : 50;
-            const focalY =
-              img.hotspot?.y != null ? Math.round(img.hotspot.y * 100) : 50;
-            const objectPosition = `${focalX}% ${focalY}%`;
-
-            return (
-              <img
-                src={imgUrl}
-                alt={img.alt || `${project.title} slide ${imgIndex + 1}`}
-                class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
-                data-slide-index={imgIndex}
-                style={`object-position: ${objectPosition};`}
-                loading={index < 2 && imgIndex === 0 ? "eager" : "lazy"}
-                decoding="async"
-              />
-            );
-          })}
+            })}
+          </div>
 
           {project.comingSoon && (
             <div class="coming-soon-badge" aria-label="Coming Soon">
@@ -124,7 +126,10 @@ const slug =
                   class={`indicator-dot ${dotIndex === 0 ? "is-active" : ""}`}
                   data-dot-index={dotIndex}
                   aria-label={`Go to slide ${dotIndex + 1} of ${images.length}`}
-                />
+                  aria-disabled={dotIndex === 0 ? "true" : undefined}
+                >
+                  <span class="indicator-dot-icon" />
+                </button>
               ))}
             </div>
           )}
@@ -229,25 +234,26 @@ const slug =
     touch-action: pan-y;
   }
 
+  .media-track {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    gap: 6px;
+    transition: transform 0.666s cubic-bezier(0.57, 0, 0, 1);
+    will-change: transform;
+  }
+
   .media-image {
-    position: absolute;
-    inset: 0;
+    flex: 0 0 100%;
     width: 100%;
     height: 100%;
     object-fit: cover;
     border-radius: var(--radius-card);
-    opacity: 0;
-    transition: opacity 0.4s var(--ease-nav);
     pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
     -webkit-backface-visibility: hidden;
     backface-visibility: hidden;
-  }
-
-  .media-image.is-active {
-    opacity: 1;
-    z-index: 2;
   }
 
   .coming-soon-badge {
@@ -276,31 +282,92 @@ const slug =
   }
 
   .media-dots-indicator {
+    --carousel-dot-size: 8px;
+    --carousel-autoplay-duration: 4500ms;
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    bottom: 10px;
-    z-index: 4;
+    bottom: 16px;
+    z-index: 10;
     display: flex;
     align-items: center;
-    gap: 7px;
+    justify-content: center;
+    width: fit-content;
+    padding: var(--carousel-dot-size);
+    gap: calc(var(--carousel-dot-size) * 1.25);
+    border-radius: calc(var(--carousel-dot-size) * 0.75);
+    background-color: rgba(0, 0, 0, 0.1);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    pointer-events: none;
+  }
+
+  .size-small .media-dots-indicator {
+    --carousel-dot-size: 6px;
+    bottom: 10px;
   }
 
   .indicator-dot {
-    width: var(--dot-size);
-    height: var(--dot-size);
-    border-radius: 50%;
-    flex-shrink: 0;
-    background-color: #828282;
+    appearance: none;
+    background: transparent;
     border: none;
     padding: 0;
+    margin: 0;
     cursor: pointer;
-    transition: background-color 0.25s ease;
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
     pointer-events: auto;
   }
 
-  .indicator-dot.is-active {
-    background-color: #bcbcbc;
+  .indicator-dot-icon {
+    display: block;
+    position: relative;
+    overflow: hidden;
+    height: var(--carousel-dot-size);
+    width: var(--carousel-dot-size);
+    border-radius: calc(var(--carousel-dot-size) / 2);
+    background-color: #ffffff;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    transition:
+      background-color 0.35s ease,
+      width 0.666s cubic-bezier(0.57, 0, 0, 1);
+  }
+
+  .indicator-dot.is-active .indicator-dot-icon {
+    width: calc(var(--carousel-dot-size) * 3.5);
+    background-color: rgba(0, 0, 0, 0.22);
+  }
+
+  .indicator-dot-icon::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background-color: #ffffff;
+    transform-origin: left center;
+    transform: scaleX(0);
+  }
+
+  .indicator-dot.is-active .indicator-dot-icon::after {
+    animation: carousel-dot-progress var(--carousel-autoplay-duration) linear forwards;
+  }
+
+  .media-dots-indicator.is-paused .indicator-dot.is-active .indicator-dot-icon::after {
+    animation-play-state: paused;
+  }
+
+  @keyframes carousel-dot-progress {
+    from {
+      transform: scaleX(0);
+    }
+    to {
+      transform: scaleX(1);
+    }
   }
 
   .card-info {
@@ -389,6 +456,11 @@ const slug =
 
     .size-small {
       --card-media-width: 108px;
+    }
+
+    .size-small .media-dots-indicator {
+      --carousel-dot-size: 4.5px;
+      bottom: 6px;
     }
 
     .size-medium {
