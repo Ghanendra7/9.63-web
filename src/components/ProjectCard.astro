@@ -158,6 +158,7 @@ const slug =
 <style>
   .project-card {
     --card-media-width: 207px;
+    --card-hover-scale: 1.6;
     width: 100%;
     margin-bottom: 4px;
     position: relative;
@@ -171,14 +172,17 @@ const slug =
 
   .size-small {
     --card-media-width: 207px;
+    --card-hover-scale: 1.6;
   }
 
   .size-medium {
     --card-media-width: 419px;
+    --card-hover-scale: 1.22;
   }
 
   .size-large {
     --card-media-width: 628px;
+    --card-hover-scale: 1.1;
   }
 
   .card-inner {
@@ -201,15 +205,11 @@ const slug =
     touch-action: pan-y;
   }
 
-  @media (hover: hover) and (pointer: fine) {
+  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
     .card-media-wrapper:hover,
     .card-media-wrapper:focus-within {
-      width: calc(var(--card-media-width) * 1.2);
+      width: calc(var(--card-media-width) * var(--card-hover-scale));
     }
-  }
-
-  .card-media-wrapper.is-scaled {
-    width: calc(var(--card-media-width) * 1.2);
   }
 
   .media-link {
@@ -436,6 +436,7 @@ const slug =
     .size-medium,
     .size-large {
       --card-media-width: 480px;
+      --card-hover-scale: 1.2;
     }
 
     .card-media-wrapper {
@@ -446,6 +447,11 @@ const slug =
   @media (max-width: 768px) {
     .project-card {
       margin-bottom: 10px;
+    }
+
+    .card-media-wrapper {
+      transition: none;
+      will-change: auto;
     }
 
     .card-inner {

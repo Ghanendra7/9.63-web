@@ -9,7 +9,7 @@ export const JOURNAL_CATEGORY_OPTIONS = [
   { title: "Brand Positioning", value: "Brand Positioning" },
   { title: "Digital Design", value: "Digital Design" },
   { title: "Case Study", value: "Case Study" },
-  { title: "Press & Feature", value: "Press & Feature" },
+  { title: "Press & Features", value: "Press & Features" },
   { title: "In Another Form", value: "In Another Form" },
   { title: "Project Spotlights", value: "Project Spotlights" },
 ];

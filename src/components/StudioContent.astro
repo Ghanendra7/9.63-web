@@ -255,7 +255,7 @@ const hasMultipleSlides = totalSlides > 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) 0.33fr;
     gap: 4px;
-    align-items: start;
+    align-items: stretch;
   }
 
   .studio-journal-card {
@@ -263,6 +263,7 @@ const hasMultipleSlides = totalSlides > 1;
     display: flex;
     flex-direction: column;
     gap: 14px;
+    height: 100%;
   }
 
   .studio-journal-top {
@@ -270,12 +271,15 @@ const hasMultipleSlides = totalSlides > 1;
     grid-template-columns: minmax(0, 1fr) auto;
     gap: 12px;
     align-items: stretch;
+    flex: 1;
+    min-height: 0;
   }
 
   .studio-journal-media {
     position: relative;
     width: 100%;
-    aspect-ratio: 5 / 4;
+    height: 100%;
+    min-height: 220px;
     border-radius: 6px;
     overflow: hidden;
     background-color: rgba(0, 0, 0, 0.05);
@@ -445,7 +449,7 @@ const hasMultipleSlides = totalSlides > 1;
     aspect-ratio: 1 / 1;
     position: relative;
     color: var(--color-gris-03);
-    border: 1px solid currentColor;
+    border: 1px solid var(--color-text-primary);
     border-radius: 50%;
     box-sizing: border-box;
   }
@@ -464,10 +468,12 @@ const hasMultipleSlides = totalSlides > 1;
 
   .studio-clock-hand--hour {
     height: 26%;
+    width: 1.5px;
   }
 
   .studio-clock-hand--minute {
     height: 41%;
+    background-color: var(--color-text-primary);
   }
 
   .studio-clock-hand--second {
@@ -488,6 +494,13 @@ const hasMultipleSlides = totalSlides > 1;
     display: flex;
     flex-direction: column;
     gap: 10px;
+    flex: none;
+  }
+
+  .studio-panel--mobile .studio-journal-media {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 5 / 4;
   }
 
   .studio-panel--mobile .studio-journal-controls {

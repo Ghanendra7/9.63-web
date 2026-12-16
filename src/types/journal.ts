@@ -7,7 +7,7 @@ export const JOURNAL_CATEGORIES = [
   "Brand Positioning",
   "Digital Design",
   "Case Study",
-  "Press & Feature",
+  "Press & Features",
   "In Another Form",
   "Project Spotlights",
 ] as const;

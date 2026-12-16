@@ -29,16 +29,22 @@ export async function getJournals(): Promise<JournalEntry[]> {
   try {
     const rawJournals = await sanityClient.fetch<JournalEntry[]>(JOURNALS_QUERY);
     if (rawJournals && rawJournals.length > 0) {
-      return rawJournals.map((entry) => ({
-        ...entry,
-        categories:
+      return rawJournals.map((entry) => {
+        const rawCategories =
           Array.isArray(entry.categories) && entry.categories.length > 0
             ? entry.categories
             : entry.category
               ? [entry.category]
-              : [],
-        images: (entry.images || []).filter((img) => Boolean(img?.asset?._id || img?.asset?.url)),
-      }));
+              : [];
+
+        return {
+          ...entry,
+          categories: rawCategories.map((cat) =>
+            cat === "Press & Feature" ? "Press & Features" : cat,
+          ),
+          images: (entry.images || []).filter((img) => Boolean(img?.asset?._id || img?.asset?.url)),
+        };
+      });
     }
   } catch (error) {
     console.warn("Failed to fetch journals from Sanity:", error);
