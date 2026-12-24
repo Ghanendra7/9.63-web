@@ -873,9 +873,15 @@ const isCol3 = initialColView === "3";
     display: none;
   }
 
-  .nav-play-btn:hover:not(.is-playing):not(.is-expanded) {
-    padding-left: 14px;
-    background-color: var(--color-pill-frame);
+  @media (hover: hover) and (pointer: fine) {
+    .nav-play-btn:not(.mobile-play-btn):hover:not(.is-playing):not(.is-expanded) {
+      padding-left: 14px;
+      background-color: var(--color-pill-frame);
+    }
+
+    .nav-play-btn:not(.mobile-play-btn):hover:not(.is-playing):not(.is-expanded) .play-icon {
+      background-color: #1ddf07;
+    }
   }
 
   .nav-play-btn.is-playing,
@@ -906,10 +912,6 @@ const isCol3 = initialColView === "3";
     flex-shrink: 0;
     pointer-events: none;
     transition: background-color 0.25s ease;
-  }
-
-  .nav-play-btn:hover:not(.is-playing):not(.is-expanded) .play-icon {
-    background-color: #1ddf07;
   }
 
   .audio-text-slot {
@@ -1069,6 +1071,7 @@ const isCol3 = initialColView === "3";
     padding: 0;
   }
 
+  .mobile-play-btn:hover:not(.is-playing):not(.is-expanded),
   .mobile-play-btn:hover:not(.is-playing),
   .mobile-play-btn:hover,
   .mobile-play-btn.is-playing,
@@ -1086,6 +1089,7 @@ const isCol3 = initialColView === "3";
     background-color: var(--color-pill-active);
   }
 
+  .mobile-play-btn:hover:not(.is-playing):not(.is-expanded) .play-icon,
   .mobile-play-btn:hover:not(.is-playing) .play-icon {
     background-color: #828282;
   }
