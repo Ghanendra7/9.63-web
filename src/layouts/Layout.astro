@@ -35,6 +35,7 @@ const {
       class="audio-playing-line"
       id="audio-playing-line"
       aria-hidden="true"
+      data-no-scrub
     ></div>
 
     <main
@@ -54,17 +55,49 @@ const {
         position: fixed;
         top: -100px;
         left: 0;
-        width: 1px;
+        width: 21px;
+        margin-left: -10px;
         height: calc(100lvh + 200px);
-        background-color: var(--color-red);
-        pointer-events: none;
+        background: transparent;
+        pointer-events: auto;
+        cursor: ew-resize;
+        touch-action: none;
         z-index: 9999;
         transform: translate3d(calc(var(--audio-progress, 0) * (100vw - 1px)), 0, 0);
         will-change: transform;
       }
 
+      .audio-playing-line::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 10px;
+        width: 1px;
+        background-color: var(--color-red);
+        pointer-events: none;
+      }
+
       .audio-playing-line.is-playing {
         display: block;
+      }
+
+      @media (max-width: 768px) {
+        .audio-playing-line {
+          width: 31px;
+          margin-left: -15px;
+        }
+
+        .audio-playing-line::after {
+          left: 15px;
+        }
+      }
+
+      :global(body.is-seeking-audio),
+      :global(body.is-seeking-audio *) {
+        cursor: ew-resize !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
       }
     </style>
 

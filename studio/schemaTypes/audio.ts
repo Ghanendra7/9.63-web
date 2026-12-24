@@ -1,4 +1,4 @@
-import { defineField, defineType } from "sanity";
+import { defineArrayMember, defineField, defineType } from "sanity";
 
 export const audioType = defineType({
   name: "siteAudio",
@@ -12,38 +12,57 @@ export const audioType = defineType({
       initialValue: true,
     }),
     defineField({
-      name: "title",
-      title: "Track Title",
-      type: "string",
-      validation: (rule) =>
-        rule.custom((value, context) => {
-          const parent = context.parent as { audioFile?: { asset?: unknown } } | undefined;
-          if (parent?.audioFile?.asset && (!value || !value.trim())) {
-            return "Enter a track title to display in the header pill.";
-          }
-          return true;
+      name: "tracks",
+      title: "Tracks",
+      type: "array",
+      of: [
+        defineArrayMember({
+          type: "object",
+          name: "track",
+          title: "Track",
+          fields: [
+            defineField({
+              name: "title",
+              title: "Title",
+              type: "string",
+              validation: (rule) => rule.required(),
+            }),
+            defineField({
+              name: "audioFile",
+              title: "Audio File",
+              type: "file",
+              options: {
+                accept: "audio/mpeg,audio/mp4,audio/aac,audio/x-m4a,.mp3,.m4a,audio/*",
+              },
+              validation: (rule) => rule.required(),
+            }),
+          ],
+          preview: {
+            select: {
+              title: "title",
+              filename: "audioFile.asset.originalFilename",
+            },
+            prepare({ title, filename }) {
+              return {
+                title: title || filename || "Untitled Track",
+                subtitle: filename,
+              };
+            },
+          },
         }),
-    }),
-    defineField({
-      name: "audioFile",
-      title: "Audio File (MP3 / M4A)",
-      type: "file",
-      options: {
-        accept: "audio/mpeg,audio/mp4,audio/aac,audio/x-m4a,.mp3,.m4a,audio/*",
-      },
+      ],
     }),
   ],
   preview: {
     select: {
-      title: "title",
       enabled: "enabled",
-      hasFile: "audioFile.asset._ref",
+      tracks: "tracks",
     },
-    prepare({ title, enabled, hasFile }) {
-      const status = !hasFile ? "No file uploaded" : enabled === false ? "Hidden" : "Active";
+    prepare({ enabled, tracks }) {
+      const count = Array.isArray(tracks) ? tracks.length : 0;
       return {
-        title: title || "Site Music",
-        subtitle: status,
+        title: "Site Music",
+        subtitle: enabled === false ? "Hidden" : `${count} track${count === 1 ? "" : "s"}`,
       };
     },
   },
