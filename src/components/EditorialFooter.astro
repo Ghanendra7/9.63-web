@@ -460,14 +460,11 @@ const isExternalUrl = (url: string) => /^https?:\/\//i.test(url);
       gap: 16px;
     }
 
-    .mobile-links-grid {
-      display: flex;
-      gap: 20px;
-    }
-
+    .mobile-links-grid,
     .mobile-social-row {
-      display: flex;
-      gap: 128px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
     }
 
     .mobile-info-section .col-title,
