@@ -92,7 +92,10 @@ const MOBILE_SLOTS = [
       </div>
     </section>
 
-    <div class="feed-footer-wrapper">
+    <div
+      class={`feed-footer-wrapper ${isInitialMulti ? "is-active" : "is-hidden"}`}
+      id="feed-footer-wrapper"
+    >
       <EditorialFooter projects={projects} />
     </div>
   </div>
@@ -119,10 +122,11 @@ const MOBILE_SLOTS = [
   }
 
   .feed-1col-inner {
-    max-width: 834px;
+    max-width: 640px;
     margin-left: auto;
     margin-right: auto;
     width: 100%;
+    overflow-anchor: none;
   }
 
   .feed-constellation {
@@ -181,13 +185,19 @@ const MOBILE_SLOTS = [
 
 <script>
   import { initFeedViewSwitcher } from "../scripts/feedViewSwitcher";
+  import { initFeed1ColLoop } from "../scripts/feed1ColLoop";
+
+  function initHomeFeeds() {
+    initFeedViewSwitcher();
+    initFeed1ColLoop();
+  }
 
   if (typeof window !== "undefined") {
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", initFeedViewSwitcher);
+      document.addEventListener("DOMContentLoaded", initHomeFeeds);
     } else {
-      initFeedViewSwitcher();
+      initHomeFeeds();
     }
-    document.addEventListener("astro:page-load", initFeedViewSwitcher);
+    document.addEventListener("astro:page-load", initHomeFeeds);
   }
 </script>

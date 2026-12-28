@@ -10,9 +10,6 @@ interface Props {
 
 const { project, index, totalProjects = 16 } = Astro.props;
 
-const SIZES = ["small", "large", "medium", "small", "medium", "large"] as const;
-const sizeVariant = SIZES[index % SIZES.length];
-
 // Extract all images
 const rawImages: ProjectImage[] =
   project.images && project.images.length > 0
@@ -41,9 +38,10 @@ const slug =
 ---
 
 <article
-  class={`project-card size-${sizeVariant} ${project.comingSoon ? "is-coming-soon" : ""}`}
+  class={`project-card ${index === 0 ? "is-focused" : ""} ${project.comingSoon ? "is-coming-soon" : ""}`}
   data-project-id={project._id}
   data-index={index}
+  style={index === 0 ? "--focus-progress: 1;" : "--focus-progress: 0;"}
   aria-label={`Project ${projectNum}: ${project.title} | ${project.client || ""}`}
 >
   <div class="card-inner">
@@ -157,32 +155,25 @@ const slug =
 
 <style>
   .project-card {
-    --card-media-width: 207px;
-    --card-hover-scale: 1.6;
+    --card-media-min-width: 190px;
+    --card-media-max-width: 360px;
+    --focus-progress: 0;
+    --card-media-width: calc(
+      var(--card-media-min-width) +
+        (var(--card-media-max-width) - var(--card-media-min-width)) *
+        var(--focus-progress)
+    );
+    --card-expand-width: calc(var(--card-media-width) * 1.1);
     width: 100%;
-    margin-bottom: 4px;
+    margin-bottom: 12px;
     position: relative;
     z-index: 1;
+    cursor: pointer;
   }
 
-  .project-card:hover,
-  .project-card:focus-within {
+  .project-card.is-focused {
     z-index: 2;
-  }
-
-  .size-small {
-    --card-media-width: 207px;
-    --card-hover-scale: 1.6;
-  }
-
-  .size-medium {
-    --card-media-width: 419px;
-    --card-hover-scale: 1.22;
-  }
-
-  .size-large {
-    --card-media-width: 628px;
-    --card-hover-scale: 1.1;
+    cursor: default;
   }
 
   .card-inner {
@@ -200,15 +191,21 @@ const slug =
     width: var(--card-media-width);
     max-width: 100%;
     aspect-ratio: 3 / 4;
-    transition: width 0.5s var(--ease-expo);
     will-change: width;
     touch-action: pan-y;
   }
 
   @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
-    .card-media-wrapper:hover,
-    .card-media-wrapper:focus-within {
-      width: calc(var(--card-media-width) * var(--card-hover-scale));
+    .project-card:hover {
+      z-index: 3;
+    }
+
+    :global(#feed-1col:not([data-scrolling="true"])) .card-media-wrapper {
+      transition: width 0.45s var(--ease-expo);
+    }
+
+    .card-media-wrapper:hover {
+      width: var(--card-expand-width);
     }
   }
 
@@ -282,29 +279,24 @@ const slug =
   }
 
   .media-dots-indicator {
-    --carousel-dot-size: 8px;
+    --carousel-dot-size: 6px;
     --carousel-autoplay-duration: 4500ms;
     position: absolute;
     left: 50%;
     transform: translateX(-50%);
-    bottom: 16px;
+    bottom: 12px;
     z-index: 10;
     display: flex;
     align-items: center;
     justify-content: center;
     width: fit-content;
     padding: var(--carousel-dot-size);
-    gap: calc(var(--carousel-dot-size) * 1.25);
+    gap: calc(var(--carousel-dot-size) * 1.1);
     border-radius: 9999px;
     background-color: rgba(0, 0, 0, 0.1);
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
     pointer-events: none;
-  }
-
-  .size-small .media-dots-indicator {
-    --carousel-dot-size: 6px;
-    bottom: 10px;
   }
 
   .indicator-dot {
@@ -432,11 +424,9 @@ const slug =
   }
 
   @media (max-width: 900px) {
-    .size-small,
-    .size-medium,
-    .size-large {
-      --card-media-width: 480px;
-      --card-hover-scale: 1.2;
+    .project-card {
+      --card-media-min-width: 150px;
+      --card-media-max-width: 240px;
     }
 
     .card-media-wrapper {
@@ -446,35 +436,15 @@ const slug =
 
   @media (max-width: 768px) {
     .project-card {
-      margin-bottom: 10px;
-    }
-
-    .card-media-wrapper {
-      transition: none;
-      will-change: auto;
+      --card-media-min-width: 109px;
+      --card-media-max-width: 190px;
+      margin-bottom: 14px;
     }
 
     .card-inner {
       flex-direction: column;
       align-items: flex-start;
       gap: 5px;
-    }
-
-    .size-small {
-      --card-media-width: 108px;
-    }
-
-    .size-small .media-dots-indicator {
-      --carousel-dot-size: 4.5px;
-      bottom: 6px;
-    }
-
-    .size-medium {
-      --card-media-width: 218px;
-    }
-
-    .size-large {
-      --card-media-width: 380px;
     }
 
     .card-media-wrapper {

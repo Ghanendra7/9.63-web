@@ -933,7 +933,7 @@ const isCol3 = initialColView === "3";
     min-width: 0;
     overflow: hidden;
     white-space: nowrap;
-    line-height: 1;
+    line-height: var(--text-leading);
     pointer-events: none;
   }
 
@@ -970,7 +970,7 @@ const isCol3 = initialColView === "3";
   }
 
   .nav-play-btn.is-playing .play-icon {
-    background-color: var(--color-red);
+    background-color: #1ddf07;
   }
 
   .nav-play-btn.is-expanded:not(.is-playing) .play-icon {
@@ -1143,7 +1143,7 @@ const isCol3 = initialColView === "3";
 
   .mobile-audio-title {
     font-size: var(--text-size);
-    line-height: 1;
+    line-height: var(--text-leading);
     letter-spacing: var(--text-tracking);
     color: var(--color-gris-03);
     white-space: nowrap;

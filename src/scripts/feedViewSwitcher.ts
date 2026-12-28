@@ -1,8 +1,10 @@
 import { gsap } from "gsap";
+import { destroyFeed1ColLoop, initFeed1ColLoop } from "./feed1ColLoop";
 
 export function initFeedViewSwitcher() {
   const feed1Col = document.getElementById("feed-1col");
   const feedConstellation = document.getElementById("feed-constellation");
+  const feedFooter = document.getElementById("feed-footer-wrapper");
 
   if (!feed1Col || !feedConstellation) return;
 
@@ -30,6 +32,7 @@ export function initFeedViewSwitcher() {
     const isMultiCol = mode === "8" || mode === "3";
 
     if (isMultiCol) {
+      destroyFeed1ColLoop();
       if (animate) {
         gsap.to(feed1Col, {
           opacity: 0,
@@ -40,6 +43,9 @@ export function initFeedViewSwitcher() {
             feed1Col.classList.add("is-hidden");
             feedConstellation.classList.remove("is-hidden");
             feedConstellation.classList.add("is-active");
+            feedFooter?.classList.remove("is-hidden");
+            feedFooter?.classList.add("is-active");
+            window.scrollTo({ top: 0, behavior: "instant" });
             gsap.fromTo(
               feedConstellation,
               { opacity: 0 },
@@ -56,6 +62,8 @@ export function initFeedViewSwitcher() {
         feed1Col.classList.add("is-hidden");
         feedConstellation.classList.remove("is-hidden");
         feedConstellation.classList.add("is-active");
+        feedFooter?.classList.remove("is-hidden");
+        feedFooter?.classList.add("is-active");
         feedConstellation.style.opacity = "1";
       }
     } else {
@@ -67,8 +75,11 @@ export function initFeedViewSwitcher() {
           onComplete: () => {
             feedConstellation.classList.remove("is-active");
             feedConstellation.classList.add("is-hidden");
+            feedFooter?.classList.remove("is-active");
+            feedFooter?.classList.add("is-hidden");
             feed1Col.classList.remove("is-hidden");
             feed1Col.classList.add("is-active");
+            initFeed1ColLoop();
             gsap.fromTo(
               feed1Col,
               { opacity: 0 },
@@ -83,9 +94,12 @@ export function initFeedViewSwitcher() {
       } else {
         feedConstellation.classList.remove("is-active");
         feedConstellation.classList.add("is-hidden");
+        feedFooter?.classList.remove("is-active");
+        feedFooter?.classList.add("is-hidden");
         feed1Col.classList.remove("is-hidden");
         feed1Col.classList.add("is-active");
         feed1Col.style.opacity = "1";
+        initFeed1ColLoop();
       }
     }
   }

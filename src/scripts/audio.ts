@@ -107,8 +107,12 @@ export function initAudioPlayer() {
     }
   }
 
+  let isSeekingLine = false;
+  let activeSeekPointerId: number | null = null;
+  let pendingSeekRatio: number | null = null;
+
   function updateProgressLine() {
-    if (!playingLine) return;
+    if (!playingLine || isSeekingLine) return;
     const duration = audio.duration;
     const ratio = Number.isFinite(duration) && duration > 0
       ? Math.min(Math.max(audio.currentTime / duration, 0), 1)
@@ -426,27 +430,52 @@ export function initAudioPlayer() {
     }
   });
 
-  function seekFromClientX(clientX: number) {
-    const duration = audio.duration;
-    if (!Number.isFinite(duration) || duration <= 0 || window.innerWidth <= 0) return;
-
+  function previewSeekFromClientX(clientX: number) {
+    if (!playingLine || window.innerWidth <= 0) return;
     const ratio = Math.min(Math.max(clientX / window.innerWidth, 0), 1);
-    try {
-      audio.currentTime = ratio * duration;
-      updateProgressLine();
-    } catch {
-      // Ignore if media isn't seekable yet
-    }
+    pendingSeekRatio = ratio;
+    playingLine.style.setProperty("--audio-progress", ratio.toFixed(5));
   }
 
-  let isSeekingLine = false;
-  let activeSeekPointerId: number | null = null;
-
-  function stopLineSeeking() {
+  function finishLineSeeking(commitSeek: boolean) {
     if (!isSeekingLine) return;
+    const ratioToCommit = commitSeek ? pendingSeekRatio : null;
     isSeekingLine = false;
     activeSeekPointerId = null;
+    pendingSeekRatio = null;
     document.body.classList.remove("is-seeking-audio");
+
+    const duration = audio.duration;
+    if (ratioToCommit !== null && Number.isFinite(duration) && duration > 0) {
+      try {
+        audio.currentTime = ratioToCommit * duration;
+      } catch {
+        // Ignore if media isn't seekable yet
+      }
+    }
+
+    if (isPlaying && getCurrentTrack()?.url) {
+      const token = ++playbackToken;
+      cancelFade();
+      try {
+        audio.volume = 0;
+      } catch {
+        // Ignore on read-only volume platforms
+      }
+      audio.play()
+        .then(() => {
+          if (token !== playbackToken || !isPlaying) return;
+          fadeVolumeIn(120, token);
+          startProgressLoop();
+        })
+        .catch(() => {
+          if (token === playbackToken) {
+            pausePlayback(false);
+          }
+        });
+    } else {
+      updateProgressLine();
+    }
   }
 
   if (playingLine) {
@@ -459,6 +488,9 @@ export function initAudioPlayer() {
       isSeekingLine = true;
       activeSeekPointerId = e.pointerId;
       document.body.classList.add("is-seeking-audio");
+      cancelFade();
+      stopProgressLoop();
+      audio.pause();
 
       try {
         playingLine.setPointerCapture(e.pointerId);
@@ -466,13 +498,13 @@ export function initAudioPlayer() {
         // Ignore if pointer capture isn't supported
       }
 
-      seekFromClientX(e.clientX);
+      previewSeekFromClientX(e.clientX);
     });
 
     playingLine.addEventListener("pointermove", (e) => {
       if (!isSeekingLine || e.pointerId !== activeSeekPointerId) return;
       e.preventDefault();
-      seekFromClientX(e.clientX);
+      previewSeekFromClientX(e.clientX);
     });
 
     playingLine.addEventListener("pointerup", (e) => {
@@ -482,12 +514,12 @@ export function initAudioPlayer() {
       } catch {
         // Ignore
       }
-      stopLineSeeking();
+      finishLineSeeking(true);
     });
 
     playingLine.addEventListener("pointercancel", (e) => {
       if (e.pointerId !== activeSeekPointerId) return;
-      stopLineSeeking();
+      finishLineSeeking(true);
     });
   }
 
@@ -508,6 +540,7 @@ export function initAudioPlayer() {
   audio.addEventListener("timeupdate", updateProgressLine);
 
   audio.addEventListener("play", () => {
+    if (isSeekingLine) return;
     if (!isPlaying && getCurrentTrack()?.url) {
       isPlaying = true;
       syncUI();
@@ -515,6 +548,7 @@ export function initAudioPlayer() {
   });
 
   audio.addEventListener("pause", () => {
+    if (isSeekingLine) return;
     if (isPlaying) {
       cancelFade();
       isPlaying = false;
