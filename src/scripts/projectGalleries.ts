@@ -36,8 +36,47 @@ export function initProjectGalleries() {
       }, AUTOPLAY_MS);
     }
 
+    function hydrateSlide(idx: number) {
+      const slide = slides[idx];
+      if (!slide) return;
+
+      if (slide instanceof HTMLImageElement) {
+        const dataSizes = slide.dataset.sizes;
+        const dataSrcSet = slide.dataset.srcset;
+        const dataSrc = slide.dataset.src;
+        if (dataSizes && !slide.getAttribute("sizes")) {
+          slide.setAttribute("sizes", dataSizes);
+          delete slide.dataset.sizes;
+        }
+        if (dataSrcSet && !slide.getAttribute("srcset")) {
+          slide.setAttribute("srcset", dataSrcSet);
+          delete slide.dataset.srcset;
+        }
+        if (dataSrc && !slide.getAttribute("src")) {
+          slide.setAttribute("src", dataSrc);
+          delete slide.dataset.src;
+        }
+      } else if (slide instanceof HTMLVideoElement) {
+        const dataSrc = slide.dataset.src;
+        if (dataSrc && !slide.getAttribute("src")) {
+          slide.setAttribute("src", dataSrc);
+          slide.preload = "metadata";
+          delete slide.dataset.src;
+          slide.load();
+        }
+      }
+    }
+
+    function preloadAdjacentSlides(idx: number) {
+      if (total <= 1) return;
+      hydrateSlide(idx);
+      hydrateSlide((idx + 1) % total);
+      hydrateSlide((idx - 1 + total) % total);
+    }
+
     function setSlide(idx: number) {
       currentIdx = idx;
+      preloadAdjacentSlides(idx);
       if (track) {
         track.style.transform = `translate3d(calc(-${idx} * (100% + 6px)), 0, 0)`;
       }
@@ -90,6 +129,7 @@ export function initProjectGalleries() {
       isVisible = nextVisible;
       dotsContainer?.classList.toggle("is-paused", !isVisible || document.hidden);
       if (isVisible && !document.hidden) {
+        preloadAdjacentSlides(currentIdx);
         restartActiveDotAnimation();
         scheduleAutoplay();
       } else {
