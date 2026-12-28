@@ -21,6 +21,11 @@ export function initFeed1ColLoop() {
   const inner = feed1Col?.querySelector<HTMLElement>(".feed-1col-inner");
   if (!feed1Col || !inner) return;
 
+  // Prevent browser scroll restoration from pulling the user away from project 01 on load
+  if ("scrollRestoration" in history) {
+    history.scrollRestoration = "manual";
+  }
+
   // Clone once so the feed loops seamlessly in both directions
   if (inner.dataset.loopInit !== "true") {
     const originals = Array.from(
@@ -67,7 +72,11 @@ export function initFeed1ColLoop() {
   );
   if (originCount === 0 || cards.length < originCount * 3) return;
 
+  const mobileQuery = window.matchMedia("(max-width: 768px)");
+  let isMobile = mobileQuery.matches;
+
   let rafId: number | null = null;
+  let initRafId: number | null = null;
   let scrollIdleTimer: number | null = null;
   let lastHandledScrollY = window.scrollY;
 
@@ -109,7 +118,8 @@ export function initFeed1ColLoop() {
   function applyFocus(anchorIdx?: number) {
     const vh = window.innerHeight;
     const centerY = vh / 2;
-    const focusRange = Math.max(300, vh * 0.55);
+    const focusRange = isMobile ? Math.max(240, vh * 0.45) : Math.max(300, vh * 0.55);
+    const activeWindow = vh * 1.6;
 
     // Batch all layout reads before any writes to avoid layout thrashing
     const rects = cards.map((card) => card.getBoundingClientRect());
@@ -119,7 +129,6 @@ export function initFeed1ColLoop() {
 
     let closestIdx = 0;
     let closestDist = Infinity;
-    const nextProgress = new Array<number>(cards.length);
 
     for (let i = 0; i < cards.length; i++) {
       const rect = rects[i];
@@ -130,24 +139,39 @@ export function initFeed1ColLoop() {
         closestDist = dist;
         closestIdx = i;
       }
-
-      nextProgress[i] = smoothstep(1 - dist / focusRange);
     }
 
     for (let i = 0; i < cards.length; i++) {
       const card = cards[i];
-      const progressStr = nextProgress[i].toFixed(4);
+      const rect = rects[i];
+      const cardCenter = rect.top + rect.height / 2;
+      const dist = Math.abs(cardCenter - centerY);
+
+      // Skip DOM writes on cards far off-screen for smoother mobile Safari scrolling
+      if (dist > activeWindow) {
+        if (card.style.getPropertyValue("--focus-progress") !== "0") {
+          card.style.setProperty("--focus-progress", "0");
+        }
+        if (card.classList.contains("is-focused")) {
+          card.classList.remove("is-focused");
+        }
+        continue;
+      }
+
+      const progressStr = smoothstep(1 - dist / focusRange).toFixed(isMobile ? 3 : 4);
       if (card.style.getPropertyValue("--focus-progress") !== progressStr) {
         card.style.setProperty("--focus-progress", progressStr);
       }
       card.classList.toggle("is-focused", i === closestIdx);
     }
 
-    // Keep the anchor card visually locked so resizing cards above never jump scroll
-    const anchorTopAfter = cards[safeAnchorIdx].getBoundingClientRect().top;
-    const diff = anchorTopAfter - anchorTopBefore;
-    if (Math.abs(diff) > 0.5) {
-      setScrollTopInstant(window.scrollY + diff);
+    // Only compensate scrollTop on desktop (mobile uses GPU-only transform scale with fixed layout height)
+    if (!isMobile) {
+      const anchorTopAfter = cards[safeAnchorIdx].getBoundingClientRect().top;
+      const diff = anchorTopAfter - anchorTopBefore;
+      if (Math.abs(diff) > 0.5) {
+        setScrollTopInstant(window.scrollY + diff);
+      }
     }
   }
 
@@ -164,7 +188,6 @@ export function initFeed1ColLoop() {
     if (viewportCenterDocY < originStartDocY) {
       const targetIdx = closestIdx + originCount;
       if (cards[targetIdx]) {
-        // Mirror focus progress into the origin set so heights match identically during the jump
         syncFocusProfile(0, originCount);
         const srcRect = cards[closestIdx].getBoundingClientRect();
         const dstRect = cards[targetIdx].getBoundingClientRect();
@@ -176,7 +199,6 @@ export function initFeed1ColLoop() {
     } else if (viewportCenterDocY >= afterStartDocY) {
       const targetIdx = closestIdx - originCount;
       if (cards[targetIdx]) {
-        // Mirror focus progress into the origin set so heights match identically during the jump
         syncFocusProfile(originCount * 2, originCount);
         const srcRect = cards[closestIdx].getBoundingClientRect();
         const dstRect = cards[targetIdx].getBoundingClientRect();
@@ -199,7 +221,7 @@ export function initFeed1ColLoop() {
   }
 
   function markScrolling() {
-    if (!feed1Col) return;
+    if (isMobile || !feed1Col) return;
     feed1Col.dataset.scrolling = "true";
     if (scrollIdleTimer !== null) {
       window.clearTimeout(scrollIdleTimer);
@@ -218,6 +240,7 @@ export function initFeed1ColLoop() {
   }
 
   function onResize() {
+    isMobile = mobileQuery.matches;
     scheduleUpdate();
   }
 
@@ -228,7 +251,7 @@ export function initFeed1ColLoop() {
 
   function centerOnCard(card: HTMLElement, smooth = false) {
     if (!smooth) {
-      // Pre-set focus so the measured height matches the centered large size
+      // Pre-set focus so desktop height matches the centered large size
       cards.forEach((c) => {
         const isTarget = c === card;
         c.style.setProperty("--focus-progress", isTarget ? "1" : "0");
@@ -239,8 +262,8 @@ export function initFeed1ColLoop() {
     const rect = card.getBoundingClientRect();
     let targetCenterOffset = rect.height / 2;
 
-    if (smooth) {
-      // Account for the card expanding to its max focused height once centered
+    if (smooth && !isMobile) {
+      // On desktop, account for the card expanding to its max focused height once centered
       const computed = window.getComputedStyle(card);
       const maxW = parseFloat(computed.getPropertyValue("--card-media-max-width"));
       if (!Number.isNaN(maxW) && maxW > 0) {
@@ -269,7 +292,11 @@ export function initFeed1ColLoop() {
 
     const card = target.closest<HTMLElement>(".project-card");
     if (!card || !inner.contains(card)) return;
-    if (card.classList.contains("is-focused")) return;
+
+    const rect = card.getBoundingClientRect();
+    const cardCenter = rect.top + rect.height / 2;
+    const isAlreadyCentered = Math.abs(cardCenter - window.innerHeight / 2) < 12;
+    if (card.classList.contains("is-focused") && isAlreadyCentered) return;
 
     e.preventDefault();
     centerOnCard(card, true);
@@ -279,15 +306,26 @@ export function initFeed1ColLoop() {
   window.addEventListener("resize", onResize, { passive: true });
   inner.addEventListener("click", onClick);
 
-  // If 1-column feed is currently active, start centered on the first project (index 0 in origin set)
+  // Start centered on the 1st project (index 0 in origin set) with last project visible above it
   if (feed1Col.classList.contains("is-active")) {
     centerOnCard(cards[originCount], false);
+    // Re-center on next frame in case mobile Safari viewport/layout settles after script init
+    initRafId = window.requestAnimationFrame(() => {
+      initRafId = null;
+      if (feed1Col.classList.contains("is-active")) {
+        centerOnCard(cards[originCount], false);
+      }
+    });
   }
 
   activeCleanup = () => {
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
       rafId = null;
+    }
+    if (initRafId !== null) {
+      window.cancelAnimationFrame(initRafId);
+      initRafId = null;
     }
     if (scrollIdleTimer !== null) {
       window.clearTimeout(scrollIdleTimer);
