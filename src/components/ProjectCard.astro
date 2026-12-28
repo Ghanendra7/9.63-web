@@ -41,6 +41,7 @@ const slug =
   class={`project-card ${index === 0 ? "is-focused" : ""} ${project.comingSoon ? "is-coming-soon" : ""}`}
   data-project-id={project._id}
   data-index={index}
+  style={index === 0 ? "--focus-progress: 1;" : "--focus-progress: 0;"}
   aria-label={`Project ${projectNum}: ${project.title} | ${project.client || ""}`}
 >
   <div class="card-inner">
@@ -156,7 +157,12 @@ const slug =
   .project-card {
     --card-media-min-width: 190px;
     --card-media-max-width: 360px;
-    --card-media-width: var(--card-media-min-width);
+    --focus-progress: 0;
+    --card-media-width: calc(
+      var(--card-media-min-width) +
+        (var(--card-media-max-width) - var(--card-media-min-width)) *
+        var(--focus-progress)
+    );
     --card-expand-width: calc(var(--card-media-width) * 1.1);
     width: 100%;
     margin-bottom: 12px;
@@ -166,7 +172,6 @@ const slug =
   }
 
   .project-card.is-focused {
-    --card-media-width: var(--card-media-max-width);
     z-index: 2;
     cursor: default;
   }
@@ -186,13 +191,16 @@ const slug =
     width: var(--card-media-width);
     max-width: 100%;
     aspect-ratio: 3 / 4;
-    transition: width 0.45s var(--ease-expo);
     touch-action: pan-y;
   }
 
   @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
     .project-card:hover {
       z-index: 3;
+    }
+
+    :global(#feed-1col:not([data-scrolling="true"])) .card-media-wrapper {
+      transition: width 0.35s var(--ease-expo);
     }
 
     .card-media-wrapper:hover {

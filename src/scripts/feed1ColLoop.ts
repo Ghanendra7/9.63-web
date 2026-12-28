@@ -2,6 +2,11 @@ import { initProjectGalleries } from "./projectGalleries";
 
 let activeCleanup: (() => void) | null = null;
 
+function smoothstep(t: number): number {
+  const clamped = Math.max(0, Math.min(1, t));
+  return clamped * clamped * (3 - 2 * clamped);
+}
+
 export function destroyFeed1ColLoop() {
   if (activeCleanup) {
     activeCleanup();
@@ -39,6 +44,7 @@ export function initFeed1ColLoop() {
       const beforeClone = card.cloneNode(true) as HTMLElement;
       beforeClone.dataset.loopClone = "before";
       beforeClone.classList.remove("is-focused");
+      beforeClone.style.setProperty("--focus-progress", "0");
       beforeClone.setAttribute("aria-hidden", "true");
       beforeClone.querySelectorAll("img").forEach((img) => {
         img.loading = "lazy";
@@ -48,6 +54,7 @@ export function initFeed1ColLoop() {
       const afterClone = card.cloneNode(true) as HTMLElement;
       afterClone.dataset.loopClone = "after";
       afterClone.classList.remove("is-focused");
+      afterClone.style.setProperty("--focus-progress", "0");
       afterClone.setAttribute("aria-hidden", "true");
       afterClone.querySelectorAll("img").forEach((img) => {
         img.loading = "lazy";
@@ -67,79 +74,99 @@ export function initFeed1ColLoop() {
   );
   if (originCount === 0 || cards.length < originCount * 3) return;
 
-  let activeCard: HTMLElement | null = cards[originCount];
-  let wrapRafId: number | null = null;
+  let rafId: number | null = null;
   let initRafId: number | null = null;
+  let scrollIdleTimer: number | null = null;
 
-  function setFocusedCard(nextCard: HTMLElement) {
-    if (activeCard === nextCard) return;
-    activeCard?.classList.remove("is-focused");
-    nextCard.classList.add("is-focused");
-    activeCard = nextCard;
-  }
+  function update() {
+    rafId = null;
+    if (!feed1Col || !feed1Col.classList.contains("is-active")) return;
 
-  function centerOnCard(card: HTMLElement, smooth = false) {
-    setFocusedCard(card);
-    const rect = card.getBoundingClientRect();
-    const targetTop =
-      window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2;
-    window.scrollTo({ top: targetTop, behavior: smooth ? "smooth" : "instant" });
-  }
+    const vh = window.innerHeight;
+    const centerY = vh / 2;
+    const focusRange = Math.max(280, vh * 0.6);
 
-  // Only fires when a card enters the center band — zero per-frame scroll layout work
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (!feed1Col.classList.contains("is-active")) return;
-      const centerY = window.innerHeight / 2;
-      let bestCard: HTMLElement | null = null;
-      let bestDist = Infinity;
+    // 1. Read all rects once
+    const rects = cards.map((card) => card.getBoundingClientRect());
 
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        const card = entry.target as HTMLElement;
-        const rect = entry.boundingClientRect;
-        const dist = Math.abs(rect.top + rect.height / 2 - centerY);
-        if (dist < bestDist) {
-          bestDist = dist;
-          bestCard = card;
-        }
-      }
-
-      if (bestCard) {
-        setFocusedCard(bestCard);
-      }
-    },
-    {
-      rootMargin: "-42% 0px -42% 0px",
-      threshold: 0,
-    },
-  );
-
-  cards.forEach((card) => observer.observe(card));
-
-  // Lightweight boundary check for infinite loop
-  function checkWrap() {
-    wrapRafId = null;
-    if (!feed1Col.classList.contains("is-active")) return;
-
-    const originTop = cards[originCount].getBoundingClientRect().top + window.scrollY;
-    const afterTop = cards[originCount * 2].getBoundingClientRect().top + window.scrollY;
+    // 2. Wrap when crossing the middle set boundaries
+    const originTop = rects[originCount].top + window.scrollY;
+    const afterTop = rects[originCount * 2].top + window.scrollY;
     const setHeight = afterTop - originTop;
-    const centerDocY = window.scrollY + window.innerHeight / 2;
+    const centerDocY = window.scrollY + centerY;
 
-    if (setHeight <= 0) return;
+    if (setHeight > 0) {
+      if (centerDocY < originTop) {
+        window.scrollTo({ top: window.scrollY + setHeight, behavior: "instant" });
+      } else if (centerDocY >= afterTop) {
+        window.scrollTo({ top: window.scrollY - setHeight, behavior: "instant" });
+      }
+    }
 
-    if (centerDocY < originTop) {
-      window.scrollTo({ top: window.scrollY + setHeight, behavior: "instant" });
-    } else if (centerDocY >= afterTop) {
-      window.scrollTo({ top: window.scrollY - setHeight, behavior: "instant" });
+    // 3. Smoothly update only cards in/near the viewport
+    let closestIdx = -1;
+    let closestDist = Infinity;
+
+    for (let i = 0; i < rects.length; i++) {
+      const cardCenter = rects[i].top + rects[i].height / 2;
+      const dist = Math.abs(cardCenter - centerY);
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = i;
+      }
+    }
+
+    for (let i = 0; i < cards.length; i++) {
+      const card = cards[i];
+      const cardCenter = rects[i].top + rects[i].height / 2;
+      const dist = Math.abs(cardCenter - centerY);
+
+      if (dist > focusRange * 1.4) {
+        if (card.style.getPropertyValue("--focus-progress") !== "0") {
+          card.style.setProperty("--focus-progress", "0");
+        }
+        card.classList.remove("is-focused");
+        continue;
+      }
+
+      const progress = smoothstep(1 - dist / focusRange).toFixed(3);
+      if (card.style.getPropertyValue("--focus-progress") !== progress) {
+        card.style.setProperty("--focus-progress", progress);
+      }
+      card.classList.toggle("is-focused", i === closestIdx);
     }
   }
 
-  const onScroll = () => {
-    if (wrapRafId !== null) return;
-    wrapRafId = window.requestAnimationFrame(checkWrap);
-  };
+  function onScroll() {
+    if (feed1Col) {
+      feed1Col.dataset.scrolling = "true";
+      if (scrollIdleTimer !== null) window.clearTimeout(scrollIdleTimer);
+      scrollIdleTimer = window.setTimeout(() => {
+        delete feed1Col.dataset.scrolling;
+        scrollIdleTimer = null;
+      }, 120);
+    }
+    if (rafId === null) {
+      rafId = window.requestAnimationFrame(update);
+    }
+  }
+
+  function centerOnCard(card: HTMLElement, smooth = false) {
+    if (!smooth) {
+      cards.forEach((c) => {
+        const isTarget = c === card;
+        c.style.setProperty("--focus-progress", isTarget ? "1" : "0");
+        c.classList.toggle("is-focused", isTarget);
+      });
+    }
+
+    const rect = card.getBoundingClientRect();
+    const targetTop =
+      window.scrollY + rect.top + rect.height / 2 - window.innerHeight / 2;
+
+    window.scrollTo({ top: targetTop, behavior: smooth ? "smooth" : "instant" });
+    if (!smooth) update();
+  }
 
   const onClick = (e: Event) => {
     const target = e.target as HTMLElement | null;
@@ -147,21 +174,20 @@ export function initFeed1ColLoop() {
 
     const card = target.closest<HTMLElement>(".project-card");
     if (!card || !inner.contains(card)) return;
-    if (card === activeCard) return;
+
+    const rect = card.getBoundingClientRect();
+    if (Math.abs(rect.top + rect.height / 2 - window.innerHeight / 2) < 12) return;
 
     e.preventDefault();
     centerOnCard(card, true);
   };
 
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", onScroll, { passive: true });
   inner.addEventListener("click", onClick);
 
-  // Start centered on the 1st project (with last project visible above it)
   if (feed1Col.classList.contains("is-active")) {
-    cards.forEach((c) => c.classList.remove("is-focused"));
-    activeCard = null;
     centerOnCard(cards[originCount], false);
-
     initRafId = window.requestAnimationFrame(() => {
       initRafId = null;
       if (feed1Col.classList.contains("is-active")) {
@@ -171,16 +197,12 @@ export function initFeed1ColLoop() {
   }
 
   activeCleanup = () => {
-    observer.disconnect();
-    if (wrapRafId !== null) {
-      window.cancelAnimationFrame(wrapRafId);
-      wrapRafId = null;
-    }
-    if (initRafId !== null) {
-      window.cancelAnimationFrame(initRafId);
-      initRafId = null;
-    }
+    if (rafId !== null) window.cancelAnimationFrame(rafId);
+    if (initRafId !== null) window.cancelAnimationFrame(initRafId);
+    if (scrollIdleTimer !== null) window.clearTimeout(scrollIdleTimer);
+    delete feed1Col.dataset.scrolling;
     window.removeEventListener("scroll", onScroll);
+    window.removeEventListener("resize", onScroll);
     inner.removeEventListener("click", onClick);
   };
 }
