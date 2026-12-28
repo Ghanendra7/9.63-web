@@ -115,6 +115,10 @@ export function initFeed1ColLoop() {
 
       if (centerDocY < originTop - wrapThreshold) {
         mirrorFocus(0, originCount);
+        for (let i = 0; i < originCount; i++) {
+          cards[i].style.setProperty("--focus-progress", "0");
+          cards[i].classList.remove("is-focused");
+        }
         const beforeRect = cards[0].getBoundingClientRect();
         const originRect = cards[originCount].getBoundingClientRect();
         window.scrollTo({
@@ -125,6 +129,11 @@ export function initFeed1ColLoop() {
         wrapped = true;
       } else if (centerDocY > afterTop + wrapThreshold) {
         mirrorFocus(originCount * 2, originCount);
+        for (let i = 0; i < originCount; i++) {
+          const card = cards[originCount * 2 + i];
+          card.style.setProperty("--focus-progress", "0");
+          card.classList.remove("is-focused");
+        }
         const afterRect = cards[originCount * 2].getBoundingClientRect();
         const originRect = cards[originCount].getBoundingClientRect();
         window.scrollTo({
