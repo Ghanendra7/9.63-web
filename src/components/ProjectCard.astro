@@ -226,7 +226,6 @@ const slug =
     border-radius: var(--radius-card);
     overflow: hidden;
     background-color: rgba(240, 240, 240, 0.4);
-    -webkit-mask-image: -webkit-radial-gradient(white, black);
     touch-action: pan-y;
   }
 
@@ -322,8 +321,6 @@ const slug =
     width: var(--carousel-dot-size);
     border-radius: calc(var(--carousel-dot-size) / 2);
     background-color: #ffffff;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
     transition:
       background-color 0.35s ease,
       width 0.666s cubic-bezier(0.57, 0, 0, 1);
