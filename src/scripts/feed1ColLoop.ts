@@ -92,8 +92,9 @@ export function initFeed1ColLoop() {
 
     // Match CSS breakpoints in ProjectCard.astro exactly
     if (isMobile) {
-      minW = 109;
-      maxW = Math.min(190, inner!.clientWidth || 190);
+      minW = Math.min(130, Math.max(100, lastWidth * 0.28));
+      const clampedMaxW = Math.min(290, Math.max(200, lastWidth * 0.615));
+      maxW = Math.min(clampedMaxW, inner!.clientWidth || clampedMaxW);
       gap = 14;
       infoGap = 6;
     } else if (isTablet) {

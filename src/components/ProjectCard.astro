@@ -104,7 +104,7 @@ const slug =
                 <img
                   src={imgUrl}
                   srcset={imgSrcSet}
-                  sizes={imgSrcSet ? "(max-width: 768px) 190px, 360px" : undefined}
+                  sizes={imgSrcSet ? "(max-width: 768px) 240px, 360px" : undefined}
                   alt={img.alt || `${project.title} slide ${imgIndex + 1}`}
                   class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
                   data-slide-index={imgIndex}
@@ -449,8 +449,8 @@ const slug =
 
   @media (max-width: 768px) {
     .project-card {
-      --card-media-min-width: 109px;
-      --card-media-max-width: 190px;
+      --card-media-min-width: clamp(100px, 28vw, 130px);
+      --card-media-max-width: clamp(200px, 61.5vw, 290px);
       margin-bottom: 14px;
     }
 
