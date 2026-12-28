@@ -3,6 +3,7 @@ import { gsap } from "gsap";
 import { initProjectGalleries } from "./projectGalleries";
 import { initJournalPage } from "./journalPage";
 import { initFeedViewSwitcher } from "./feedViewSwitcher";
+import { destroyFeed1ColLoop, initFeed1ColLoop } from "./feed1ColLoop";
 import { initInquirePage } from "./inquirePage";
 import { initStudioWidgets } from "./studioWidget";
 
@@ -12,6 +13,7 @@ export function initPageTransitions() {
       {
         name: "fade-transition",
         leave({ current }) {
+          destroyFeed1ColLoop();
           return gsap.to(current.container, {
             opacity: 0,
             duration: 0.35,
@@ -19,7 +21,16 @@ export function initPageTransitions() {
           });
         },
         enter({ next }) {
-          window.scrollTo(0, 0);
+          const isHome1Col =
+            next.namespace === "home" &&
+            !new URLSearchParams(window.location.search).get("view") &&
+            (sessionStorage.getItem("feed_view_mode") || "1") === "1";
+
+          if (isHome1Col) {
+            initFeed1ColLoop();
+          } else {
+            window.scrollTo(0, 0);
+          }
 
           if (typeof window !== "undefined" && (window as any).syncNavState) {
             (window as any).syncNavState(window.location.pathname);
@@ -102,6 +113,10 @@ export function initPageTransitions() {
     initInquirePage();
     initStudioWidgets();
 
-    return Promise.all(stylePromises);
+    return Promise.all(stylePromises).then(() => {
+      if (data.next.namespace === "home") {
+        initFeed1ColLoop();
+      }
+    });
   });
 }
