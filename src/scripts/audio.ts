@@ -110,6 +110,25 @@ export function initAudioPlayer() {
   let isSeekingLine = false;
   let activeSeekPointerId: number | null = null;
   let pendingSeekRatio: number | null = null;
+  let unmuteTimer: number | null = null;
+
+  function clearUnmuteTimer() {
+    if (unmuteTimer !== null) {
+      window.clearTimeout(unmuteTimer);
+      unmuteTimer = null;
+    }
+  }
+
+  function resetSeekingState() {
+    clearUnmuteTimer();
+    if (isSeekingLine) {
+      isSeekingLine = false;
+      activeSeekPointerId = null;
+      pendingSeekRatio = null;
+      document.body.classList.remove("is-seeking-audio");
+    }
+    audio.muted = false;
+  }
 
   function updateProgressLine() {
     if (!playingLine || isSeekingLine) return;
@@ -269,6 +288,7 @@ export function initAudioPlayer() {
   }
 
   function pausePlayback(resetTime = false) {
+    resetSeekingState();
     playbackToken++;
     cancelFade();
     isPlaying = false;
@@ -289,6 +309,7 @@ export function initAudioPlayer() {
   }
 
   async function startTrackPlayback(track: SiteAudio, restart = false) {
+    resetSeekingState();
     const token = ++playbackToken;
 
     if (audio.src !== track.url || restart) {
@@ -446,33 +467,36 @@ export function initAudioPlayer() {
     document.body.classList.remove("is-seeking-audio");
 
     const duration = audio.duration;
-    if (ratioToCommit !== null && Number.isFinite(duration) && duration > 0) {
+    const canSeek = ratioToCommit !== null && Number.isFinite(duration) && duration > 0;
+
+    if (canSeek) {
+      clearUnmuteTimer();
+      const targetTime = Math.min(ratioToCommit * duration, Math.max(duration - 0.1, 0));
+
+      const unmuteAfterSeek = () => {
+        clearUnmuteTimer();
+        audio.muted = false;
+        audio.removeEventListener("seeked", unmuteAfterSeek);
+      };
+
+      audio.addEventListener("seeked", unmuteAfterSeek, { once: true });
+      unmuteTimer = window.setTimeout(unmuteAfterSeek, 180);
+
       try {
-        audio.currentTime = ratioToCommit * duration;
+        audio.currentTime = targetTime;
       } catch {
-        // Ignore if media isn't seekable yet
+        unmuteAfterSeek();
       }
+    } else {
+      clearUnmuteTimer();
+      audio.muted = false;
     }
 
     if (isPlaying && getCurrentTrack()?.url) {
-      const token = ++playbackToken;
-      cancelFade();
-      try {
-        audio.volume = 0;
-      } catch {
-        // Ignore on read-only volume platforms
+      if (audio.paused) {
+        audio.play().catch(() => {});
       }
-      audio.play()
-        .then(() => {
-          if (token !== playbackToken || !isPlaying) return;
-          fadeVolumeIn(120, token);
-          startProgressLoop();
-        })
-        .catch(() => {
-          if (token === playbackToken) {
-            pausePlayback(false);
-          }
-        });
+      startProgressLoop();
     } else {
       updateProgressLine();
     }
@@ -485,12 +509,12 @@ export function initAudioPlayer() {
       e.preventDefault();
       e.stopPropagation();
 
+      clearUnmuteTimer();
       isSeekingLine = true;
       activeSeekPointerId = e.pointerId;
       document.body.classList.add("is-seeking-audio");
-      cancelFade();
       stopProgressLoop();
-      audio.pause();
+      audio.muted = true;
 
       try {
         playingLine.setPointerCapture(e.pointerId);
@@ -501,14 +525,14 @@ export function initAudioPlayer() {
       previewSeekFromClientX(e.clientX);
     });
 
-    playingLine.addEventListener("pointermove", (e) => {
+    window.addEventListener("pointermove", (e) => {
       if (!isSeekingLine || e.pointerId !== activeSeekPointerId) return;
       e.preventDefault();
       previewSeekFromClientX(e.clientX);
-    });
+    }, { passive: false });
 
-    playingLine.addEventListener("pointerup", (e) => {
-      if (e.pointerId !== activeSeekPointerId) return;
+    window.addEventListener("pointerup", (e) => {
+      if (!isSeekingLine || e.pointerId !== activeSeekPointerId) return;
       try {
         playingLine.releasePointerCapture(e.pointerId);
       } catch {
@@ -517,8 +541,8 @@ export function initAudioPlayer() {
       finishLineSeeking(true);
     });
 
-    playingLine.addEventListener("pointercancel", (e) => {
-      if (e.pointerId !== activeSeekPointerId) return;
+    window.addEventListener("pointercancel", (e) => {
+      if (!isSeekingLine || e.pointerId !== activeSeekPointerId) return;
       finishLineSeeking(true);
     });
   }

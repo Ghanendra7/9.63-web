@@ -88,8 +88,37 @@ export function initFeed1ColLoop() {
   let pointerDownY = 0;
   let movedOnPointer = false;
 
+  const cardVisible = new Array<boolean>(count).fill(false);
+  const cardFocused = new Array<boolean>(count).fill(false);
+  const cardVisibilityApplied = new Array<boolean>(count).fill(false);
+
   let rafId: number | null = null;
   let initRafId: number | null = null;
+  let settleTimer: number | null = null;
+
+  function syncMediaAndCarousels() {
+    settleTimer = null;
+    for (let i = 0; i < count; i++) {
+      const isVis = cardVisible[i];
+      const videos = videosByCard[i];
+      for (let v = 0; v < videos.length; v++) {
+        const video = videos[v];
+        if (isVis) {
+          if (video.paused) video.play().catch(() => {});
+        } else {
+          if (!video.paused) video.pause();
+        }
+      }
+      setCardGalleryVisible(i, isVis);
+    }
+  }
+
+  function scheduleMediaSync() {
+    if (settleTimer !== null) {
+      window.clearTimeout(settleTimer);
+    }
+    settleTimer = window.setTimeout(syncMediaAndCarousels, 120);
+  }
 
   function measure() {
     lastWidth = window.innerWidth;
@@ -155,34 +184,36 @@ export function initFeed1ColLoop() {
     const totalH = isMobile ? mediaH + infoGap + infoH : mediaH;
 
     const visible = y + totalH > -160 && y < vh + 160;
+    cardVisible[i] = visible;
+
     if (!visible) {
-      if (card.style.visibility !== "hidden") {
+      if (!cardVisibilityApplied[i] || card.style.visibility !== "hidden") {
         card.style.visibility = "hidden";
-        videosByCard[i].forEach((v) => v.pause());
-        setCardGalleryVisible(i, false);
+        cardVisibilityApplied[i] = true;
       }
-      if (card.classList.contains("is-focused")) {
+      if (cardFocused[i]) {
         card.classList.remove("is-focused");
+        cardFocused[i] = false;
       }
       return;
     }
 
-    if (card.style.visibility !== "visible") {
+    if (!cardVisibilityApplied[i] || card.style.visibility !== "visible") {
       card.style.visibility = "visible";
-      videosByCard[i].forEach((v) => {
-        if (v.paused) v.play().catch(() => {});
-      });
-      setCardGalleryVisible(i, true);
+      cardVisibilityApplied[i] = true;
     }
 
-    card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+    card.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
     media.style.transform = `scale(${scale.toFixed(4)}) translateZ(0)`;
 
     const infoX = isMobile ? 0 : maxW * scale + infoGap;
     const infoY = isMobile ? mediaH + infoGap : mediaH - infoH - 2;
-    info.style.transform = `translate3d(${infoX.toFixed(2)}px, ${infoY.toFixed(2)}px, 0)`;
+    info.style.transform = `translate3d(${infoX.toFixed(1)}px, ${infoY.toFixed(1)}px, 0)`;
 
-    card.classList.toggle("is-focused", isFocused);
+    if (cardFocused[i] !== isFocused) {
+      card.classList.toggle("is-focused", isFocused);
+      cardFocused[i] = isFocused;
+    }
   }
 
   function render() {
@@ -284,6 +315,7 @@ export function initFeed1ColLoop() {
   }
 
   function scheduleRender() {
+    scheduleMediaSync();
     if (rafId === null) {
       rafId = window.requestAnimationFrame(render);
     }
@@ -363,15 +395,13 @@ export function initFeed1ColLoop() {
   if (feed1Col.classList.contains("is-active")) {
     window.scrollTo({ top: initialScrollY, behavior: "instant" });
     render();
-    // Ensure galleries initialized before/after first render match actual visibility
-    cards.forEach((card, i) => {
-      setCardGalleryVisible(i, card.style.visibility === "visible");
-    });
+    syncMediaAndCarousels();
     initRafId = window.requestAnimationFrame(() => {
       initRafId = null;
       if (feed1Col.classList.contains("is-active")) {
         window.scrollTo({ top: initialScrollY, behavior: "instant" });
         render();
+        syncMediaAndCarousels();
       }
     });
   }
@@ -379,6 +409,7 @@ export function initFeed1ColLoop() {
   activeCleanup = () => {
     if (rafId !== null) window.cancelAnimationFrame(rafId);
     if (initRafId !== null) window.cancelAnimationFrame(initRafId);
+    if (settleTimer !== null) window.clearTimeout(settleTimer);
     for (let i = 0; i < count; i++) {
       setCardGalleryVisible(i, false);
     }

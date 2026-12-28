@@ -47,10 +47,13 @@ export function initProjectGalleries() {
       dots.forEach((dot, i) => {
         dot.classList.remove("is-active");
         if (i === idx) {
-          // Force reflow so the CSS progress animation restarts cleanly from 0
-          void dot.offsetWidth;
-          dot.classList.add("is-active");
           dot.setAttribute("aria-disabled", "true");
+          // Restart CSS progress animation without forced synchronous layout
+          window.requestAnimationFrame(() => {
+            if (currentIdx === idx) {
+              dot.classList.add("is-active");
+            }
+          });
         } else {
           dot.removeAttribute("aria-disabled");
         }
@@ -64,8 +67,12 @@ export function initProjectGalleries() {
       const activeDot = dots[currentIdx];
       if (!activeDot) return;
       activeDot.classList.remove("is-active");
-      void activeDot.offsetWidth;
-      activeDot.classList.add("is-active");
+      // Avoid synchronous offsetWidth forced reflow during fast scrolling
+      window.requestAnimationFrame(() => {
+        if (currentIdx === Number(activeDot.dataset.dotIndex ?? 0) && isVisible) {
+          activeDot.classList.add("is-active");
+        }
+      });
     }
 
     function setVisibility(nextVisible: boolean, externalControl = false) {
