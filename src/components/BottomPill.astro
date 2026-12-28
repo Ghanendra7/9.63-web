@@ -167,6 +167,19 @@
     const pill = bottomPillEl ?? document.getElementById("bottom-pill");
     if (!pill) return;
 
+    // Skip forced offsetParent layout check when footer is hidden (e.g. 1-col home feed)
+    const footerWrapper = document.getElementById("feed-footer-wrapper");
+    if (footerWrapper && footerWrapper.classList.contains("is-hidden")) {
+      if (pillDockState !== "fixed") {
+        pill.style.position = "";
+        pill.style.top = "";
+        pill.style.bottom = "";
+        pillDockState = "fixed";
+        lastDockedTop = "";
+      }
+      return;
+    }
+
     const slot =
       mobileSlotEl && mobileSlotEl.isConnected
         ? mobileSlotEl

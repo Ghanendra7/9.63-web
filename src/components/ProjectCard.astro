@@ -84,8 +84,15 @@ const slug =
 
               const hasAsset = Boolean(img.asset?._id || img.asset?._ref);
               const imgUrl = hasAsset
-                ? urlFor(img).width(1200).auto("format").url()
+                ? urlFor(img).width(720).auto("format").url()
                 : img.asset?.url || "";
+              const imgSrcSet = hasAsset
+                ? [
+                    `${urlFor(img).width(400).auto("format").url()} 400w`,
+                    `${urlFor(img).width(720).auto("format").url()} 720w`,
+                    `${urlFor(img).width(960).auto("format").url()} 960w`,
+                  ].join(", ")
+                : undefined;
 
               const focalX =
                 img.hotspot?.x != null ? Math.round(img.hotspot.x * 100) : 50;
@@ -96,6 +103,8 @@ const slug =
               return (
                 <img
                   src={imgUrl}
+                  srcset={imgSrcSet}
+                  sizes={imgSrcSet ? "(max-width: 768px) 190px, 360px" : undefined}
                   alt={img.alt || `${project.title} slide ${imgIndex + 1}`}
                   class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
                   data-slide-index={imgIndex}
@@ -232,7 +241,6 @@ const slug =
     height: 100%;
     gap: 6px;
     transition: transform 0.666s cubic-bezier(0.57, 0, 0, 1);
-    will-change: transform;
   }
 
   .media-image {
@@ -362,13 +370,17 @@ const slug =
     padding-bottom: 2px;
   }
 
-    .project-card.is-gpu-item .card-info {
-      position: absolute;
-      left: 0;
-      top: 0;
-      padding-bottom: 0;
-      will-change: transform;
-    }
+  .project-card.is-gpu-item .card-info {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding-bottom: 0;
+  }
+
+  .project-card.is-gpu-item .index-pill {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 
   .info-pill-group {
     display: flex;

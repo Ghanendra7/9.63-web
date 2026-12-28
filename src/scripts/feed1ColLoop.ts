@@ -56,6 +56,9 @@ export function initFeed1ColLoop() {
     (c) => c.querySelector<HTMLElement>(".card-media-wrapper")!,
   );
   const infos = cards.map((c) => c.querySelector<HTMLElement>(".card-info")!);
+  const videosByCard = cards.map((c) =>
+    Array.from(c.querySelectorAll<HTMLVideoElement>("video")),
+  );
 
   const LOOPS = 40;
   const CENTER_LOOP = LOOPS / 2;
@@ -147,6 +150,7 @@ export function initFeed1ColLoop() {
     if (!visible) {
       if (card.style.visibility !== "hidden") {
         card.style.visibility = "hidden";
+        videosByCard[i].forEach((v) => v.pause());
       }
       if (card.classList.contains("is-focused")) {
         card.classList.remove("is-focused");
@@ -156,6 +160,9 @@ export function initFeed1ColLoop() {
 
     if (card.style.visibility !== "visible") {
       card.style.visibility = "visible";
+      videosByCard[i].forEach((v) => {
+        if (v.paused) v.play().catch(() => {});
+      });
     }
 
     card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
