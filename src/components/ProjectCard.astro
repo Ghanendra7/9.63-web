@@ -77,7 +77,9 @@ const slug =
                     muted
                     playsinline
                     preload="metadata"
-                    aria-label={img.title || `${project.title} slide ${imgIndex + 1}`}
+                    aria-label={
+                      img.title || `${project.title} slide ${imgIndex + 1}`
+                    }
                   />
                 );
               }
@@ -104,7 +106,7 @@ const slug =
                 <img
                   src={imgUrl}
                   srcset={imgSrcSet}
-                  sizes={imgSrcSet ? "(max-width: 768px) 240px, 360px" : undefined}
+                  sizes={imgSrcSet ? "(max-width: 768px) 75vw, 360px" : undefined}
                   alt={img.alt || `${project.title} slide ${imgIndex + 1}`}
                   class={`media-image slide-image ${imgIndex === 0 ? "is-active" : ""}`}
                   data-slide-index={imgIndex}
@@ -347,10 +349,13 @@ const slug =
   }
 
   .indicator-dot.is-active .indicator-dot-icon::after {
-    animation: carousel-dot-progress var(--carousel-autoplay-duration) linear forwards;
+    animation: carousel-dot-progress var(--carousel-autoplay-duration) linear
+      forwards;
   }
 
-  .media-dots-indicator.is-paused .indicator-dot.is-active .indicator-dot-icon::after {
+  .media-dots-indicator.is-paused
+    .indicator-dot.is-active
+    .indicator-dot-icon::after {
     animation-play-state: paused;
   }
 
@@ -450,7 +455,7 @@ const slug =
   @media (max-width: 768px) {
     .project-card {
       --card-media-min-width: clamp(100px, 28vw, 130px);
-      --card-media-max-width: clamp(200px, 61.5vw, 290px);
+      --card-media-max-width: clamp(220px, 75vw, 360px);
       margin-bottom: 14px;
     }
 
