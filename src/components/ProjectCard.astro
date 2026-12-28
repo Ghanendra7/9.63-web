@@ -157,18 +157,22 @@ const slug =
   .project-card {
     --card-media-min-width: 190px;
     --card-media-max-width: 360px;
-    --focus-progress: 0;
-    --card-media-width: calc(
-      var(--card-media-min-width) +
-        (var(--card-media-max-width) - var(--card-media-min-width)) *
-        var(--focus-progress)
-    );
-    --card-expand-width: calc(var(--card-media-width) * 1.1);
+    --card-media-width: var(--card-media-max-width);
     width: 100%;
     margin-bottom: 12px;
     position: relative;
     z-index: 1;
     cursor: pointer;
+  }
+
+  .project-card.is-gpu-item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin-bottom: 0;
+    will-change: transform;
+    contain: layout style;
   }
 
   .project-card.is-focused {
@@ -184,13 +188,20 @@ const slug =
     width: 100%;
   }
 
+  .project-card.is-gpu-item .card-inner {
+    display: block;
+    position: relative;
+  }
+
   .card-media-wrapper {
     position: relative;
     border-radius: var(--radius-card);
     flex-shrink: 0;
-    width: var(--card-media-width);
+    width: var(--card-media-max-width);
     max-width: 100%;
     aspect-ratio: 3 / 4;
+    transform-origin: left top;
+    will-change: transform;
     touch-action: pan-y;
   }
 
@@ -199,12 +210,13 @@ const slug =
       z-index: 3;
     }
 
-    :global(#feed-1col:not([data-scrolling="true"])) .card-media-wrapper {
-      transition: width 0.35s var(--ease-expo);
+    .media-link {
+      transition: transform 0.35s var(--ease-expo);
+      transform-origin: left bottom;
     }
 
-    .card-media-wrapper:hover {
-      width: var(--card-expand-width);
+    .card-media-wrapper:hover .media-link {
+      transform: scale(1.1);
     }
   }
 
@@ -365,6 +377,14 @@ const slug =
     padding-bottom: 2px;
   }
 
+  .project-card.is-gpu-item .card-info {
+    position: absolute;
+    left: 0;
+    top: 0;
+    padding-bottom: 0;
+    will-change: transform;
+  }
+
   .info-pill-group {
     display: flex;
     align-items: center;
@@ -444,7 +464,7 @@ const slug =
     }
 
     .card-media-wrapper {
-      width: var(--card-media-width);
+      width: var(--card-media-max-width);
       max-width: 100%;
     }
 
