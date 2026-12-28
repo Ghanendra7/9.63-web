@@ -212,11 +212,19 @@ const slug =
 
     .media-link {
       transition: transform 0.35s var(--ease-expo);
-      transform-origin: left bottom;
+      transform-origin: left center;
     }
 
     .card-media-wrapper:hover .media-link {
       transform: scale(1.1);
+    }
+
+    .project-card.is-gpu-item .card-info {
+      transition: margin-left 0.35s var(--ease-expo);
+    }
+
+    .project-card.is-gpu-item .card-media-wrapper:hover + .card-info {
+      margin-left: var(--hover-shift, 24px);
     }
   }
 
@@ -377,13 +385,13 @@ const slug =
     padding-bottom: 2px;
   }
 
-  .project-card.is-gpu-item .card-info {
-    position: absolute;
-    left: 0;
-    top: 0;
-    padding-bottom: 0;
-    will-change: transform;
-  }
+    .project-card.is-gpu-item .card-info {
+      position: absolute;
+      left: 0;
+      top: 0;
+      padding-bottom: 0;
+      will-change: transform;
+    }
 
   .info-pill-group {
     display: flex;

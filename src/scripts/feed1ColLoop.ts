@@ -25,7 +25,7 @@ export function initFeed1ColLoop() {
     history.scrollRestoration = "manual";
   }
 
-  // Wrap existing cards once inside a sticky 100dvh GPU viewport stage (zero clones!)
+  // Wrap existing cards once inside a sticky GPU viewport stage (zero clones!)
   let stage = inner.querySelector<HTMLElement>(".feed-1col-stage");
   if (!stage) {
     const cardsToMove = Array.from(
@@ -60,7 +60,8 @@ export function initFeed1ColLoop() {
   const LOOPS = 40;
   const CENTER_LOOP = LOOPS / 2;
 
-  let isMobile = window.matchMedia("(max-width: 768px)").matches;
+  let lastWidth = window.innerWidth;
+  let isMobile = lastWidth <= 768;
   let vh = window.innerHeight;
   let minW = 190;
   let maxW = 360;
@@ -69,30 +70,51 @@ export function initFeed1ColLoop() {
   let infoGap = 20;
   let infoH = 30;
   let minScale = minW / maxW;
-  let slotStep = 320;
+  let slotStep = 340;
   let cycleHeight = count * slotStep;
   let initialScrollY = CENTER_LOOP * cycleHeight;
+
+  let pointerDownX = 0;
+  let pointerDownY = 0;
+  let movedOnPointer = false;
 
   let rafId: number | null = null;
   let initRafId: number | null = null;
 
   function measure() {
-    isMobile = window.matchMedia("(max-width: 768px)").matches;
+    lastWidth = window.innerWidth;
+    isMobile = lastWidth <= 768;
+    const isTablet = !isMobile && lastWidth <= 900;
     vh = window.innerHeight;
 
-    minW = isMobile ? 109 : 190;
-    maxW = isMobile ? Math.min(190, inner!.clientWidth || 190) : 360;
+    // Match CSS breakpoints in ProjectCard.astro exactly
+    if (isMobile) {
+      minW = 109;
+      maxW = Math.min(190, inner!.clientWidth || 190);
+      gap = 14;
+      infoGap = 6;
+    } else if (isTablet) {
+      minW = 150;
+      maxW = 240;
+      gap = 12;
+      infoGap = 20;
+    } else {
+      minW = 190;
+      maxW = 360;
+      gap = 12;
+      infoGap = 20;
+    }
+
     maxH = (maxW * 4) / 3;
     minScale = minW / maxW;
-    gap = isMobile ? 14 : 12;
-    infoGap = isMobile ? 6 : 20;
 
-    // Measure actual info pill height once
     const measuredInfoH = infos[0]?.offsetHeight || 30;
     infoH = measuredInfoH > 0 ? measuredInfoH : 30;
 
+    // Natural scroll pace proportional to average visual card height
     const minH = maxH * minScale;
-    slotStep = isMobile ? minH + infoGap + infoH + gap : minH + gap + 36;
+    const avgH = minH + (maxH - minH) * 0.3;
+    slotStep = isMobile ? avgH + infoGap + infoH + gap : avgH + gap;
     cycleHeight = count * slotStep;
     initialScrollY = CENTER_LOOP * cycleHeight;
 
@@ -143,6 +165,10 @@ export function initFeed1ColLoop() {
     const infoY = isMobile ? mediaH + infoGap : mediaH - infoH - 2;
     info.style.transform = `translate3d(${infoX.toFixed(2)}px, ${infoY.toFixed(2)}px, 0)`;
 
+    if (!isMobile) {
+      card.style.setProperty("--hover-shift", `${(maxW * scale * 0.1).toFixed(1)}px`);
+    }
+
     card.classList.toggle("is-focused", isFocused);
   }
 
@@ -151,61 +177,94 @@ export function initFeed1ColLoop() {
     if (!feed1Col || !feed1Col.classList.contains("is-active")) return;
 
     const centerY = vh / 2;
-    const focusRange = Math.max(isMobile ? 220 : 280, vh * 0.55);
+    const focusRange = Math.max(isMobile ? 240 : 320, vh * 0.55);
 
     let scrollY = window.scrollY;
-    // Keep scrollY deep in the middle silently if user ever scrolls 10 full loops
-    if (
-      scrollY < cycleHeight * 4 ||
-      scrollY > cycleHeight * (LOOPS - 4)
-    ) {
-      const offsetInCycle = ((scrollY - initialScrollY) % cycleHeight + cycleHeight) % cycleHeight;
+    // Keep scrollY safely in the middle silently if user ever scrolls 16+ full loops
+    if (scrollY < cycleHeight * 4 || scrollY > cycleHeight * (LOOPS - 4)) {
+      const offsetInCycle =
+        (((scrollY - initialScrollY) % cycleHeight) + cycleHeight) % cycleHeight;
       scrollY = initialScrollY + offsetInCycle;
       window.scrollTo({ top: scrollY, behavior: "instant" });
     }
 
     const rawIdx = (scrollY - initialScrollY) / slotStep;
-    const nearestRaw = Math.round(rawIdx);
-    const frac = rawIdx - nearestRaw; // -0.5 .. +0.5
-    const anchorIdx = ((nearestRaw % count) + count) % count;
 
-    // 1. Place anchor card smoothly around viewport center
-    const anchorDist = Math.abs(frac * slotStep);
-    const anchorScale = cardScaleFromDist(anchorDist, focusRange);
-    const anchorHeight = cardTotalHeight(anchorScale);
-    const anchorY = centerY - frac * slotStep - anchorHeight / 2;
-
-    const placed = new Set<number>([anchorIdx]);
-    applyCard(anchorIdx, anchorY, anchorScale, true);
-
-    const halfDown = Math.floor(count / 2);
-    const halfUp = count - 1 - halfDown;
-
-    // 2. Stack cards tightly BELOW anchor (zero gap, pure GPU)
-    let cursorY = anchorY + anchorHeight + gap;
-    for (let step = 1; step <= halfDown; step++) {
-      const idx = (anchorIdx + step) % count;
-      if (placed.has(idx)) break;
-      placed.add(idx);
-
-      const estCenter = cursorY + (maxH * minScale) / 2;
-      const s = cardScaleFromDist(Math.abs(estCenter - centerY), focusRange);
-      const h = cardTotalHeight(s);
-      applyCard(idx, cursorY, s, false);
-      cursorY += h + gap;
+    if (count === 1) {
+      const h = cardTotalHeight(1);
+      applyCard(0, centerY - h / 2, 1, true);
+      return;
     }
 
-    // 3. Stack cards tightly ABOVE anchor (zero gap, pure GPU)
-    let topCursorY = anchorY - gap;
-    for (let step = 1; step <= halfUp; step++) {
-      const idx = (anchorIdx - step + count) % count;
+    // Continuous C1 pair interpolation between k and k+1 (ZERO jump at midpoint!)
+    const k = Math.floor(rawIdx);
+    const f = rawIdx - k; // [0, 1)
+    const idxA = ((k % count) + count) % count;
+    const idxB = (idxA + 1) % count;
+
+    // 2-pass exact solve for scales & center-to-center distance D between A and B
+    const infoExtra = isMobile ? infoGap + infoH : 0;
+    let dAB = maxH * ((1 + minScale) / 2) + infoExtra + gap;
+    let sA = 1;
+    let sB = minScale;
+    let hA = maxH + infoExtra;
+    let hB = maxH * minScale + infoExtra;
+
+    for (let pass = 0; pass < 2; pass++) {
+      sA = cardScaleFromDist(f * dAB, focusRange);
+      sB = cardScaleFromDist((1 - f) * dAB, focusRange);
+      hA = cardTotalHeight(sA);
+      hB = cardTotalHeight(sB);
+      dAB = hA / 2 + gap + hB / 2;
+    }
+
+    const centerA = centerY - f * dAB;
+    const yA = centerA - hA / 2;
+    const yB = yA + hA + gap;
+
+    const placed = new Set<number>([idxA, idxB]);
+    applyCard(idxA, yA, sA, f < 0.5);
+    applyCard(idxB, yB, sB, f >= 0.5);
+
+    const remaining = count - 2;
+    const belowCount = Math.floor(remaining / 2);
+    const aboveCount = remaining - belowCount;
+
+    // Stack cards tightly BELOW B (zero gap, pure GPU)
+    let cursorY = yB + hB + gap;
+    for (let step = 1; step <= belowCount; step++) {
+      const idx = (idxB + step) % count;
       if (placed.has(idx)) break;
       placed.add(idx);
 
-      const estCenter = topCursorY - (maxH * minScale) / 2;
-      const s = cardScaleFromDist(Math.abs(estCenter - centerY), focusRange);
-      const h = cardTotalHeight(s);
-      const y = topCursorY - h;
+      let estH = cardTotalHeight(minScale);
+      let s = minScale;
+      for (let pass = 0; pass < 2; pass++) {
+        const estCenter = cursorY + estH / 2;
+        s = cardScaleFromDist(Math.abs(estCenter - centerY), focusRange);
+        estH = cardTotalHeight(s);
+      }
+
+      applyCard(idx, cursorY, s, false);
+      cursorY += estH + gap;
+    }
+
+    // Stack cards tightly ABOVE A (zero gap, pure GPU)
+    let topCursorY = yA - gap;
+    for (let step = 1; step <= aboveCount; step++) {
+      const idx = (idxA - step + count) % count;
+      if (placed.has(idx)) break;
+      placed.add(idx);
+
+      let estH = cardTotalHeight(minScale);
+      let s = minScale;
+      for (let pass = 0; pass < 2; pass++) {
+        const estCenter = topCursorY - estH / 2;
+        s = cardScaleFromDist(Math.abs(estCenter - centerY), focusRange);
+        estH = cardTotalHeight(s);
+      }
+
+      const y = topCursorY - estH;
       applyCard(idx, y, s, false);
       topCursorY = y - gap;
     }
@@ -218,6 +277,15 @@ export function initFeed1ColLoop() {
   }
 
   function onResize() {
+    const nextWidth = window.innerWidth;
+    vh = window.innerHeight;
+
+    // Ignore iOS Safari toolbar height changes during momentum scroll!
+    if (nextWidth === lastWidth) {
+      scheduleRender();
+      return;
+    }
+
     const prevRawIdx =
       cycleHeight > 0 ? (window.scrollY - initialScrollY) / slotStep : 0;
     measure();
@@ -228,7 +296,23 @@ export function initFeed1ColLoop() {
     scheduleRender();
   }
 
+  function onPointerDown(e: PointerEvent) {
+    pointerDownX = e.clientX;
+    pointerDownY = e.clientY;
+    movedOnPointer = false;
+  }
+
+  function onPointerMove(e: PointerEvent) {
+    if (
+      Math.abs(e.clientX - pointerDownX) > 10 ||
+      Math.abs(e.clientY - pointerDownY) > 10
+    ) {
+      movedOnPointer = true;
+    }
+  }
+
   function onClick(e: Event) {
+    if (movedOnPointer) return;
     const target = e.target as HTMLElement | null;
     if (!target || target.closest(".indicator-dot")) return;
 
@@ -242,7 +326,7 @@ export function initFeed1ColLoop() {
     const currentWrapped = ((rawIdx % count) + count) % count;
     let delta = clickedIdx - currentWrapped;
 
-    // Take the shortest loop direction around the circle
+    // Shortest circular loop path
     if (delta > count / 2) delta -= count;
     if (delta < -count / 2) delta += count;
 
@@ -259,6 +343,8 @@ export function initFeed1ColLoop() {
 
   window.addEventListener("scroll", scheduleRender, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
+  stage.addEventListener("pointerdown", onPointerDown, { passive: true });
+  stage.addEventListener("pointermove", onPointerMove, { passive: true });
   stage.addEventListener("click", onClick);
 
   if (feed1Col.classList.contains("is-active")) {
@@ -278,6 +364,8 @@ export function initFeed1ColLoop() {
     if (initRafId !== null) window.cancelAnimationFrame(initRafId);
     window.removeEventListener("scroll", scheduleRender);
     window.removeEventListener("resize", onResize);
+    stage!.removeEventListener("pointerdown", onPointerDown);
+    stage!.removeEventListener("pointermove", onPointerMove);
     stage!.removeEventListener("click", onClick);
   };
 }

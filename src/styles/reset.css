@@ -18,6 +18,7 @@ body {
   min-height: 100dvh;
   line-height: 1.5;
   overflow-x: hidden;
+  overflow-x: clip;
 }
 
 img,
