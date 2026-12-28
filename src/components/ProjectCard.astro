@@ -205,29 +205,6 @@ const slug =
     touch-action: pan-y;
   }
 
-  @media (hover: hover) and (pointer: fine) and (min-width: 769px) {
-    .project-card:hover {
-      z-index: 3;
-    }
-
-    .media-link {
-      transition: transform 0.35s var(--ease-expo);
-      transform-origin: left center;
-    }
-
-    .card-media-wrapper:hover .media-link {
-      transform: scale(1.1);
-    }
-
-    .project-card.is-gpu-item .card-info {
-      transition: margin-left 0.35s var(--ease-expo);
-    }
-
-    .project-card.is-gpu-item .card-media-wrapper:hover + .card-info {
-      margin-left: var(--hover-shift, 24px);
-    }
-  }
-
   .media-link {
     display: block;
     width: 100%;

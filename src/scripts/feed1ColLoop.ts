@@ -165,10 +165,6 @@ export function initFeed1ColLoop() {
     const infoY = isMobile ? mediaH + infoGap : mediaH - infoH - 2;
     info.style.transform = `translate3d(${infoX.toFixed(2)}px, ${infoY.toFixed(2)}px, 0)`;
 
-    if (!isMobile) {
-      card.style.setProperty("--hover-shift", `${(maxW * scale * 0.1).toFixed(1)}px`);
-    }
-
     card.classList.toggle("is-focused", isFocused);
   }
 
