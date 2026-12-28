@@ -58,6 +58,42 @@ export function initProjectGalleries() {
       scheduleAutoplay();
     }
 
+    let observer: IntersectionObserver | null = null;
+
+    function restartActiveDotAnimation() {
+      const activeDot = dots[currentIdx];
+      if (!activeDot) return;
+      activeDot.classList.remove("is-active");
+      void activeDot.offsetWidth;
+      activeDot.classList.add("is-active");
+    }
+
+    function setVisibility(nextVisible: boolean, externalControl = false) {
+      if (externalControl && observer) {
+        observer.disconnect();
+        observer = null;
+      }
+      if (isVisible === nextVisible && dotsContainer) {
+        dotsContainer.classList.toggle("is-paused", !nextVisible || document.hidden);
+        if (nextVisible && !document.hidden && autoplayTimer === null) {
+          scheduleAutoplay();
+        }
+        return;
+      }
+      isVisible = nextVisible;
+      dotsContainer?.classList.toggle("is-paused", !isVisible || document.hidden);
+      if (isVisible && !document.hidden) {
+        restartActiveDotAnimation();
+        scheduleAutoplay();
+      } else {
+        clearAutoplay();
+      }
+    }
+
+    (wrapper as any).__setGalleryVisible = (nextVisible: boolean) => {
+      setVisibility(nextVisible, true);
+    };
+
     if (total <= 1) return;
 
     dots.forEach((dot) => {
@@ -66,25 +102,33 @@ export function initProjectGalleries() {
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        isVisible = true;
+        dotsContainer?.classList.remove("is-paused");
         setSlide(dotIdx);
       });
     });
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        isVisible = entry.isIntersecting;
-        dotsContainer?.classList.toggle("is-paused", !isVisible);
-        if (isVisible) {
-          scheduleAutoplay();
-        } else {
-          clearAutoplay();
-        }
-      },
-      { threshold: 0.2 },
-    );
-    observer.observe(wrapper);
+    const isGpuItem = Boolean(wrapper.closest(".is-gpu-item"));
+
+    if (!isGpuItem) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          setVisibility(entry.isIntersecting);
+        },
+        { threshold: 0.2 },
+      );
+      observer.observe(wrapper);
+    } else {
+      // Controlled directly by feed1ColLoop.ts; sync immediately if already visible
+      const card = wrapper.closest<HTMLElement>(".project-card");
+      if (card && card.style.visibility === "visible") {
+        setVisibility(true, true);
+      } else {
+        dotsContainer?.classList.add("is-paused");
+      }
+    }
 
     document.addEventListener("visibilitychange", () => {
       const paused = document.hidden || !isVisible;

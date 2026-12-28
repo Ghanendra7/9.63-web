@@ -60,6 +60,13 @@ export function initFeed1ColLoop() {
     Array.from(c.querySelectorAll<HTMLVideoElement>("video")),
   );
 
+  function setCardGalleryVisible(i: number, isVis: boolean) {
+    const fn = (medias[i] as any)?.__setGalleryVisible;
+    if (typeof fn === "function") {
+      fn(isVis);
+    }
+  }
+
   const LOOPS = 40;
   const CENTER_LOOP = LOOPS / 2;
 
@@ -152,6 +159,7 @@ export function initFeed1ColLoop() {
       if (card.style.visibility !== "hidden") {
         card.style.visibility = "hidden";
         videosByCard[i].forEach((v) => v.pause());
+        setCardGalleryVisible(i, false);
       }
       if (card.classList.contains("is-focused")) {
         card.classList.remove("is-focused");
@@ -164,6 +172,7 @@ export function initFeed1ColLoop() {
       videosByCard[i].forEach((v) => {
         if (v.paused) v.play().catch(() => {});
       });
+      setCardGalleryVisible(i, true);
     }
 
     card.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
@@ -354,6 +363,10 @@ export function initFeed1ColLoop() {
   if (feed1Col.classList.contains("is-active")) {
     window.scrollTo({ top: initialScrollY, behavior: "instant" });
     render();
+    // Ensure galleries initialized before/after first render match actual visibility
+    cards.forEach((card, i) => {
+      setCardGalleryVisible(i, card.style.visibility === "visible");
+    });
     initRafId = window.requestAnimationFrame(() => {
       initRafId = null;
       if (feed1Col.classList.contains("is-active")) {
@@ -366,6 +379,9 @@ export function initFeed1ColLoop() {
   activeCleanup = () => {
     if (rafId !== null) window.cancelAnimationFrame(rafId);
     if (initRafId !== null) window.cancelAnimationFrame(initRafId);
+    for (let i = 0; i < count; i++) {
+      setCardGalleryVisible(i, false);
+    }
     window.removeEventListener("scroll", scheduleRender);
     window.removeEventListener("resize", onResize);
     stage!.removeEventListener("pointerdown", onPointerDown);
