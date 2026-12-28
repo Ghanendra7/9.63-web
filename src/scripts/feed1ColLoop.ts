@@ -77,6 +77,7 @@ export function initFeed1ColLoop() {
   let rafId: number | null = null;
   let initRafId: number | null = null;
   let scrollIdleTimer: number | null = null;
+  let lastWrapTime = 0;
 
   function mirrorFocus(fromOffset: number, toOffset: number) {
     for (let i = 0; i < originCount; i++) {
@@ -101,15 +102,18 @@ export function initFeed1ColLoop() {
     // 1. Read all rects once
     let rects = cards.map((card) => card.getBoundingClientRect());
 
-    // 2. Wrap when crossing the middle set boundaries (mirror focus first & re-read rects)
+    // 2. Wrap with hysteresis buffer so boundary can NEVER oscillate in Safari
     const originTop = rects[originCount].top + window.scrollY;
     const afterTop = rects[originCount * 2].top + window.scrollY;
     const setHeight = afterTop - originTop;
     const centerDocY = window.scrollY + centerY;
+    const now = performance.now();
 
-    if (setHeight > 0) {
+    if (setHeight > 0 && now - lastWrapTime > 180) {
+      const wrapThreshold = setHeight * 0.25;
       let wrapped = false;
-      if (centerDocY < originTop) {
+
+      if (centerDocY < originTop - wrapThreshold) {
         mirrorFocus(0, originCount);
         const beforeRect = cards[0].getBoundingClientRect();
         const originRect = cards[originCount].getBoundingClientRect();
@@ -117,8 +121,9 @@ export function initFeed1ColLoop() {
           top: window.scrollY + (originRect.top - beforeRect.top),
           behavior: "instant",
         });
+        lastWrapTime = now;
         wrapped = true;
-      } else if (centerDocY >= afterTop) {
+      } else if (centerDocY > afterTop + wrapThreshold) {
         mirrorFocus(originCount * 2, originCount);
         const afterRect = cards[originCount * 2].getBoundingClientRect();
         const originRect = cards[originCount].getBoundingClientRect();
@@ -126,8 +131,10 @@ export function initFeed1ColLoop() {
           top: window.scrollY - (afterRect.top - originRect.top),
           behavior: "instant",
         });
+        lastWrapTime = now;
         wrapped = true;
       }
+
       if (wrapped) {
         rects = cards.map((card) => card.getBoundingClientRect());
       }
