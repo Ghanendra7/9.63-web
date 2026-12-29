@@ -55,6 +55,9 @@ export function initFeed1ColLoop() {
   const medias = cards.map(
     (c) => c.querySelector<HTMLElement>(".card-media-wrapper")!,
   );
+  const dotsByCard = cards.map((c) =>
+    c.querySelector<HTMLElement>(".media-dots-indicator"),
+  );
   const infos = cards.map((c) => c.querySelector<HTMLElement>(".card-info")!);
   const videosByCard = cards.map((c) =>
     Array.from(c.querySelectorAll<HTMLVideoElement>("video")),
@@ -205,6 +208,13 @@ export function initFeed1ColLoop() {
 
     card.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
     media.style.transform = `scale(${scale.toFixed(4)}) translateZ(0)`;
+
+    const dots = dotsByCard[i];
+    if (dots) {
+      // Keep visual carousel dot size >= 4.5px (base size is 6px -> 4.5 / 6 = 0.75)
+      const dotScale = scale < 0.75 ? 0.75 / scale : 1;
+      dots.style.transform = `translateX(-50%) scale(${dotScale.toFixed(3)})`;
+    }
 
     const infoX = isMobile ? 0 : maxW * scale + infoGap;
     const infoY = isMobile ? mediaH + infoGap : mediaH - infoH - 2;
