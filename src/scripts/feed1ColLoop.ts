@@ -43,6 +43,13 @@ export function initFeed1ColLoop() {
     cardsToMove.forEach((card, i) => {
       card.classList.add("is-gpu-item");
       card.dataset.loopIdx = String(i);
+      // Hoist overlay pills out of the clipped/scaled media layer so WebKit
+      // scales a single flat image quad instead of re-rasterizing nested layers
+      const cardInner = card.querySelector<HTMLElement>(".card-inner");
+      const dots = card.querySelector<HTMLElement>(".media-dots-indicator");
+      const badge = card.querySelector<HTMLElement>(".coming-soon-badge");
+      if (cardInner && dots) cardInner.appendChild(dots);
+      if (cardInner && badge) cardInner.appendChild(badge);
       stage!.appendChild(card);
     });
 
@@ -61,6 +68,9 @@ export function initFeed1ColLoop() {
   );
   const dotsByCard = cards.map((c) =>
     c.querySelector<HTMLElement>(".media-dots-indicator"),
+  );
+  const badgesByCard = cards.map((c) =>
+    c.querySelector<HTMLElement>(".coming-soon-badge"),
   );
   const infos = cards.map((c) => c.querySelector<HTMLElement>(".card-info")!);
 
@@ -100,8 +110,8 @@ export function initFeed1ColLoop() {
   const cardVisible = new Array<boolean>(count).fill(false);
   const cardFocused = cards.map((c) => c.classList.contains("is-focused"));
   const cardVisibilityApplied = new Array<boolean>(count).fill(false);
-  const lastDotScale = new Float32Array(count).fill(-1);
-  const dotsBaseWidths = new Float32Array(count);
+  const lastY = new Float32Array(count).fill(NaN);
+  const lastScale = new Float32Array(count).fill(NaN);
   const placedFlags = new Uint8Array(count);
 
   let rafId: number | null = null;
@@ -153,10 +163,8 @@ export function initFeed1ColLoop() {
     const measuredInfoH = infos[0]?.offsetHeight || 30;
     infoH = measuredInfoH > 0 ? measuredInfoH : 30;
 
-    for (let i = 0; i < count; i++) {
-      dotsBaseWidths[i] = dotsByCard[i]?.offsetWidth || 0;
-      lastDotScale[i] = -1;
-    }
+    lastY.fill(NaN);
+    lastScale.fill(NaN);
 
     // Natural scroll pace proportional to average visual card height
     const minH = maxH * minScale;
@@ -210,28 +218,33 @@ export function initFeed1ColLoop() {
       cardVisibilityApplied[i] = true;
     }
 
-    card.style.transform = `translate3d(0, ${y.toFixed(1)}px, 0)`;
-    media.style.transform = `scale(${scale.toFixed(4)}) translateZ(0)`;
+    const qY = Math.round(y * 2) / 2;
+    const qScale = Math.round(scale * 10000) / 10000;
 
-    const dots = dotsByCard[i];
-    if (dots) {
-      // Keep visual carousel dot size >= 4.5px without overflowing narrow resting cards
-      let dotScale = scale < 0.75 ? 0.75 / scale : 1;
-      const baseW = dotsBaseWidths[i];
-      if (baseW > 0) {
-        const maxAllowedScale = Math.max(1, (maxW * scale - 16) / baseW);
-        if (dotScale > maxAllowedScale) dotScale = maxAllowedScale;
+    if (lastY[i] !== qY || lastScale[i] !== qScale) {
+      lastY[i] = qY;
+      lastScale[i] = qScale;
+
+      media.style.transform = `translate3d(0, ${qY}px, 0) scale(${qScale})`;
+      const qMediaH = maxH * qScale;
+
+      const dots = dotsByCard[i];
+      if (dots) {
+        const dotsX = ((maxW * qScale) / 2).toFixed(1);
+        const dotsY = (qY + qMediaH - Math.max(6, 12 * qScale)).toFixed(1);
+        dots.style.transform = `translate3d(${dotsX}px, ${dotsY}px, 0) translate(-50%, -100%)`;
       }
-      const rounded = Math.round(dotScale * 1000) / 1000;
-      if (lastDotScale[i] !== rounded) {
-        lastDotScale[i] = rounded;
-        dots.style.transform = `translateX(-50%) scale(${rounded})`;
+
+      const badge = badgesByCard[i];
+      if (badge) {
+        const pad = Math.max(6, 10 * qScale);
+        badge.style.transform = `translate3d(${pad.toFixed(1)}px, ${(qY + pad).toFixed(1)}px, 0)`;
       }
+
+      const infoX = isMobile ? 0 : maxW * qScale + infoGap;
+      const infoY = isMobile ? qY + qMediaH + infoGap : qY + qMediaH - infoH - 2;
+      info.style.transform = `translate3d(${infoX.toFixed(1)}px, ${infoY.toFixed(1)}px, 0)`;
     }
-
-    const infoX = isMobile ? 0 : maxW * scale + infoGap;
-    const infoY = isMobile ? mediaH + infoGap : mediaH - infoH - 2;
-    info.style.transform = `translate3d(${infoX.toFixed(1)}px, ${infoY.toFixed(1)}px, 0)`;
 
     if (cardFocused[i] !== isFocused) {
       card.classList.toggle("is-focused", isFocused);

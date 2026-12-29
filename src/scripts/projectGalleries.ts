@@ -31,13 +31,14 @@ export function initProjectGalleries() {
     if ((wrapper as any).__galleryInit) return;
     (wrapper as any).__galleryInit = true;
 
+    const scope = wrapper.closest<HTMLElement>(".project-card") || wrapper;
     const track = wrapper.querySelector<HTMLElement>(".media-track");
     const slides = wrapper.querySelectorAll<HTMLElement>(".slide-image");
-    const dotsContainer = wrapper.querySelector<HTMLElement>(
+    const dotsContainer = scope.querySelector<HTMLElement>(
       ".media-dots-indicator",
     );
     const dots =
-      wrapper.querySelectorAll<HTMLButtonElement>(".indicator-dot");
+      scope.querySelectorAll<HTMLButtonElement>(".indicator-dot");
     const total = slides.length;
     const AUTOPLAY_MS = 4500;
 
