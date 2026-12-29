@@ -43,13 +43,6 @@ export function initFeed1ColLoop() {
     cardsToMove.forEach((card, i) => {
       card.classList.add("is-gpu-item");
       card.dataset.loopIdx = String(i);
-      // Hoist overlay pills out of the clipped/scaled media layer so WebKit
-      // scales a single flat image quad instead of re-rasterizing nested layers
-      const cardInner = card.querySelector<HTMLElement>(".card-inner");
-      const dots = card.querySelector<HTMLElement>(".media-dots-indicator");
-      const badge = card.querySelector<HTMLElement>(".coming-soon-badge");
-      if (cardInner && dots) cardInner.appendChild(dots);
-      if (cardInner && badge) cardInner.appendChild(badge);
       stage!.appendChild(card);
     });
 
@@ -68,9 +61,6 @@ export function initFeed1ColLoop() {
   );
   const dotsByCard = cards.map((c) =>
     c.querySelector<HTMLElement>(".media-dots-indicator"),
-  );
-  const badgesByCard = cards.map((c) =>
-    c.querySelector<HTMLElement>(".coming-soon-badge"),
   );
   const infos = cards.map((c) => c.querySelector<HTMLElement>(".card-info")!);
 
@@ -230,15 +220,9 @@ export function initFeed1ColLoop() {
 
       const dots = dotsByCard[i];
       if (dots) {
-        const dotsX = ((maxW * qScale) / 2).toFixed(1);
-        const dotsY = (qY + qMediaH - Math.max(6, 12 * qScale)).toFixed(1);
-        dots.style.transform = `translate3d(${dotsX}px, ${dotsY}px, 0) translate(-50%, -100%)`;
-      }
-
-      const badge = badgesByCard[i];
-      if (badge) {
-        const pad = Math.max(6, 10 * qScale);
-        badge.style.transform = `translate3d(${pad.toFixed(1)}px, ${(qY + pad).toFixed(1)}px, 0)`;
+        // Keep visual carousel dot size >= 4.5px (base size is 6px -> 4.5 / 6 = 0.75)
+        const dotScale = qScale < 0.75 ? 0.75 / qScale : 1;
+        dots.style.transform = `translateX(-50%) scale(${dotScale.toFixed(3)})`;
       }
 
       const infoX = isMobile ? 0 : maxW * qScale + infoGap;

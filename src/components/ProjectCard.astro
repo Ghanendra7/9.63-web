@@ -233,12 +233,9 @@ const slug =
     position: absolute;
     left: 0;
     top: 0;
-    overflow: hidden;
-    border-radius: var(--radius-card);
     will-change: transform;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
-    isolation: isolate;
   }
 
   .media-link {
@@ -258,12 +255,6 @@ const slug =
     overflow: hidden;
     background-color: rgba(240, 240, 240, 0.4);
     touch-action: pan-y;
-  }
-
-  .project-card.is-gpu-item .media-container {
-    aspect-ratio: auto;
-    border-radius: 0;
-    overflow: visible;
   }
 
   .media-track {
@@ -414,24 +405,6 @@ const slug =
     -webkit-backdrop-filter: none;
   }
 
-  .project-card.is-gpu-item .coming-soon-badge {
-    left: 0;
-    top: 0;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background-color: rgba(240, 240, 240, 0.82);
-  }
-
-  .project-card.is-gpu-item .media-dots-indicator {
-    left: 0;
-    top: 0;
-    bottom: auto;
-    transform-origin: center bottom;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background-color: rgba(0, 0, 0, 0.28);
-  }
-
   .info-pill-group {
     display: flex;
     align-items: center;
@@ -527,25 +500,9 @@ const slug =
       font-size: var(--text-size);
     }
 
-    .card-info {
-      max-width: 100%;
-    }
-
-    .info-pill-group {
-      max-width: 100%;
-      min-width: 0;
-    }
-
-    .title-group {
-      min-width: 0;
-    }
-
     .title-link {
       font-size: var(--text-size);
       gap: 5px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 100%;
     }
 
     .project-title,
