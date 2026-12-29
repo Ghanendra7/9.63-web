@@ -128,7 +128,7 @@ export function initFeed1ColLoop() {
 
     // Match CSS breakpoints in ProjectCard.astro exactly
     if (isMobile) {
-      minW = Math.min(130, Math.max(100, lastWidth * 0.28));
+      minW = Math.min(160, Math.max(100, lastWidth * 0.33));
       const clampedMaxW = Math.min(360, Math.max(220, lastWidth * 0.66));
       maxW = Math.min(clampedMaxW, inner!.clientWidth || clampedMaxW);
       gap = 14;
