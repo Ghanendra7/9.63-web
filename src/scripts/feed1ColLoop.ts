@@ -19,9 +19,13 @@ export function initFeed1ColLoop() {
 
   const feed1Col = document.getElementById("feed-1col");
   const inner = feed1Col?.querySelector<HTMLElement>(".feed-1col-inner");
-  if (!feed1Col || !inner) return;
+  if (!feed1Col || !inner || !feed1Col.classList.contains("is-active")) return;
 
-  if ("scrollRestoration" in history) {
+  const hasScrollRestoration = "scrollRestoration" in history;
+  const prevScrollRestoration = hasScrollRestoration
+    ? history.scrollRestoration
+    : "auto";
+  if (hasScrollRestoration) {
     history.scrollRestoration = "manual";
   }
 
@@ -43,8 +47,8 @@ export function initFeed1ColLoop() {
     });
 
     inner.appendChild(stage);
-    initProjectGalleries();
   }
+  initProjectGalleries();
 
   const cards = Array.from(
     stage.querySelectorAll<HTMLElement>(".project-card"),
@@ -59,14 +63,15 @@ export function initFeed1ColLoop() {
     c.querySelector<HTMLElement>(".media-dots-indicator"),
   );
   const infos = cards.map((c) => c.querySelector<HTMLElement>(".card-info")!);
-  const videosByCard = cards.map((c) =>
-    Array.from(c.querySelectorAll<HTMLVideoElement>("video")),
-  );
 
-  function setCardGalleryVisible(i: number, isVis: boolean) {
+  function setCardGalleryVisible(
+    i: number,
+    isVis: boolean,
+    preloadAdjacent = false,
+  ) {
     const fn = (medias[i] as any)?.__setGalleryVisible;
     if (typeof fn === "function") {
-      fn(isVis);
+      fn(isVis, preloadAdjacent);
     }
   }
 
@@ -90,10 +95,14 @@ export function initFeed1ColLoop() {
   let pointerDownX = 0;
   let pointerDownY = 0;
   let movedOnPointer = false;
+  let isTouching = false;
 
   const cardVisible = new Array<boolean>(count).fill(false);
-  const cardFocused = new Array<boolean>(count).fill(false);
+  const cardFocused = cards.map((c) => c.classList.contains("is-focused"));
   const cardVisibilityApplied = new Array<boolean>(count).fill(false);
+  const lastDotScale = new Float32Array(count).fill(-1);
+  const dotsBaseWidths = new Float32Array(count);
+  const placedFlags = new Uint8Array(count);
 
   let rafId: number | null = null;
   let initRafId: number | null = null;
@@ -102,17 +111,7 @@ export function initFeed1ColLoop() {
   function syncMediaAndCarousels() {
     settleTimer = null;
     for (let i = 0; i < count; i++) {
-      const isVis = cardVisible[i];
-      const videos = videosByCard[i];
-      for (let v = 0; v < videos.length; v++) {
-        const video = videos[v];
-        if (isVis) {
-          if (video.paused) video.play().catch(() => {});
-        } else {
-          if (!video.paused) video.pause();
-        }
-      }
-      setCardGalleryVisible(i, isVis);
+      setCardGalleryVisible(i, cardVisible[i], cardFocused[i]);
     }
   }
 
@@ -153,6 +152,11 @@ export function initFeed1ColLoop() {
 
     const measuredInfoH = infos[0]?.offsetHeight || 30;
     infoH = measuredInfoH > 0 ? measuredInfoH : 30;
+
+    for (let i = 0; i < count; i++) {
+      dotsBaseWidths[i] = dotsByCard[i]?.offsetWidth || 0;
+      lastDotScale[i] = -1;
+    }
 
     // Natural scroll pace proportional to average visual card height
     const minH = maxH * minScale;
@@ -211,9 +215,18 @@ export function initFeed1ColLoop() {
 
     const dots = dotsByCard[i];
     if (dots) {
-      // Keep visual carousel dot size >= 4.5px (base size is 6px -> 4.5 / 6 = 0.75)
-      const dotScale = scale < 0.75 ? 0.75 / scale : 1;
-      dots.style.transform = `translateX(-50%) scale(${dotScale.toFixed(3)})`;
+      // Keep visual carousel dot size >= 4.5px without overflowing narrow resting cards
+      let dotScale = scale < 0.75 ? 0.75 / scale : 1;
+      const baseW = dotsBaseWidths[i];
+      if (baseW > 0) {
+        const maxAllowedScale = Math.max(1, (maxW * scale - 16) / baseW);
+        if (dotScale > maxAllowedScale) dotScale = maxAllowedScale;
+      }
+      const rounded = Math.round(dotScale * 1000) / 1000;
+      if (lastDotScale[i] !== rounded) {
+        lastDotScale[i] = rounded;
+        dots.style.transform = `translateX(-50%) scale(${rounded})`;
+      }
     }
 
     const infoX = isMobile ? 0 : maxW * scale + infoGap;
@@ -234,8 +247,11 @@ export function initFeed1ColLoop() {
     const focusRange = Math.max(isMobile ? 240 : 320, vh * 0.55);
 
     let scrollY = window.scrollY;
-    // Keep scrollY safely in the middle silently if user ever scrolls 16+ full loops
-    if (scrollY < cycleHeight * 4 || scrollY > cycleHeight * (LOOPS - 4)) {
+    // Keep scrollY safely in the middle silently when not actively touching
+    if (
+      !isTouching &&
+      (scrollY < cycleHeight * 4 || scrollY > cycleHeight * (LOOPS - 4))
+    ) {
       const offsetInCycle =
         (((scrollY - initialScrollY) % cycleHeight) + cycleHeight) % cycleHeight;
       scrollY = initialScrollY + offsetInCycle;
@@ -276,7 +292,9 @@ export function initFeed1ColLoop() {
     const yA = centerA - hA / 2;
     const yB = yA + hA + gap;
 
-    const placed = new Set<number>([idxA, idxB]);
+    placedFlags.fill(0);
+    placedFlags[idxA] = 1;
+    placedFlags[idxB] = 1;
     applyCard(idxA, yA, sA, f < 0.5);
     applyCard(idxB, yB, sB, f >= 0.5);
 
@@ -288,8 +306,8 @@ export function initFeed1ColLoop() {
     let cursorY = yB + hB + gap;
     for (let step = 1; step <= belowCount; step++) {
       const idx = (idxB + step) % count;
-      if (placed.has(idx)) break;
-      placed.add(idx);
+      if (placedFlags[idx]) break;
+      placedFlags[idx] = 1;
 
       let estH = cardTotalHeight(minScale);
       let s = minScale;
@@ -307,8 +325,8 @@ export function initFeed1ColLoop() {
     let topCursorY = yA - gap;
     for (let step = 1; step <= aboveCount; step++) {
       const idx = (idxA - step + count) % count;
-      if (placed.has(idx)) break;
-      placed.add(idx);
+      if (placedFlags[idx]) break;
+      placedFlags[idx] = 1;
 
       let estH = cardTotalHeight(minScale);
       let s = minScale;
@@ -333,13 +351,11 @@ export function initFeed1ColLoop() {
 
   function onResize() {
     const nextWidth = window.innerWidth;
-    vh = window.innerHeight;
-
     // Ignore iOS Safari toolbar height changes during momentum scroll!
     if (nextWidth === lastWidth) {
-      scheduleRender();
       return;
     }
+    if (!feed1Col || !feed1Col.classList.contains("is-active")) return;
 
     const prevRawIdx =
       cycleHeight > 0 ? (window.scrollY - initialScrollY) / slotStep : 0;
@@ -349,6 +365,14 @@ export function initFeed1ColLoop() {
       behavior: "instant",
     });
     scheduleRender();
+  }
+
+  function onTouchStart() {
+    isTouching = true;
+  }
+
+  function onTouchEnd() {
+    isTouching = false;
   }
 
   function onPointerDown(e: PointerEvent) {
@@ -398,23 +422,27 @@ export function initFeed1ColLoop() {
 
   window.addEventListener("scroll", scheduleRender, { passive: true });
   window.addEventListener("resize", onResize, { passive: true });
+  window.addEventListener("touchstart", onTouchStart, { passive: true });
+  window.addEventListener("touchend", onTouchEnd, { passive: true });
+  window.addEventListener("touchcancel", onTouchEnd, { passive: true });
   stage.addEventListener("pointerdown", onPointerDown, { passive: true });
   stage.addEventListener("pointermove", onPointerMove, { passive: true });
   stage.addEventListener("click", onClick);
 
-  if (feed1Col.classList.contains("is-active")) {
-    window.scrollTo({ top: initialScrollY, behavior: "instant" });
-    render();
-    syncMediaAndCarousels();
-    initRafId = window.requestAnimationFrame(() => {
-      initRafId = null;
-      if (feed1Col.classList.contains("is-active")) {
-        window.scrollTo({ top: initialScrollY, behavior: "instant" });
-        render();
-        syncMediaAndCarousels();
-      }
-    });
-  }
+  window.scrollTo({ top: initialScrollY, behavior: "instant" });
+  render();
+  syncMediaAndCarousels();
+  initRafId = window.requestAnimationFrame(() => {
+    initRafId = null;
+    if (
+      feed1Col.classList.contains("is-active") &&
+      Math.abs(window.scrollY - initialScrollY) < 2
+    ) {
+      window.scrollTo({ top: initialScrollY, behavior: "instant" });
+      render();
+      syncMediaAndCarousels();
+    }
+  });
 
   activeCleanup = () => {
     if (rafId !== null) window.cancelAnimationFrame(rafId);
@@ -425,8 +453,14 @@ export function initFeed1ColLoop() {
     }
     window.removeEventListener("scroll", scheduleRender);
     window.removeEventListener("resize", onResize);
+    window.removeEventListener("touchstart", onTouchStart);
+    window.removeEventListener("touchend", onTouchEnd);
+    window.removeEventListener("touchcancel", onTouchEnd);
     stage!.removeEventListener("pointerdown", onPointerDown);
     stage!.removeEventListener("pointermove", onPointerMove);
     stage!.removeEventListener("click", onClick);
+    if (hasScrollRestoration) {
+      history.scrollRestoration = prevScrollRestoration;
+    }
   };
 }

@@ -23,12 +23,13 @@ export function initPageTransitions() {
         enter({ next }) {
           const isHome1Col =
             next.namespace === "home" &&
-            !new URLSearchParams(window.location.search).get("view") &&
-            (sessionStorage.getItem("feed_view_mode") || "1") === "1";
+            Boolean(
+              next.container
+                .querySelector("#feed-1col")
+                ?.classList.contains("is-active"),
+            );
 
-          if (isHome1Col) {
-            initFeed1ColLoop();
-          } else {
+          if (!isHome1Col) {
             window.scrollTo(0, 0);
           }
 
@@ -115,7 +116,10 @@ export function initPageTransitions() {
 
     return Promise.all(stylePromises).then(() => {
       if (data.next.namespace === "home") {
-        initFeed1ColLoop();
+        const feed1Col = data.next.container.querySelector("#feed-1col");
+        if (feed1Col?.classList.contains("is-active")) {
+          initFeed1ColLoop();
+        }
       }
     });
   });

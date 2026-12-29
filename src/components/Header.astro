@@ -1875,6 +1875,9 @@ const isCol3 = initialColView === "3";
       navPills.forEach((pill) => {
         pill.classList.toggle("is-active", pill.dataset.navKey === "studio");
       });
+      window.dispatchEvent(
+        new CustomEvent("studio-overlay-change", { detail: { open: true } }),
+      );
     }
 
     function closeStudioOverlay(restoreNav = true) {
@@ -1883,6 +1886,9 @@ const isCol3 = initialColView === "3";
       studioOverlay.classList.remove("is-open");
       studioOverlay.setAttribute("aria-hidden", "true");
       document.body.classList.remove("is-studio-open");
+      window.dispatchEvent(
+        new CustomEvent("studio-overlay-change", { detail: { open: false } }),
+      );
 
       if (restoreNav) {
         applyActiveState(window.location.pathname);

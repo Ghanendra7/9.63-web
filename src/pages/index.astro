@@ -115,10 +115,7 @@ const MOBILE_SLOTS = [
 
   .feed-1col {
     width: 100%;
-    min-height: 100dvh;
-    display: flex;
-    justify-content: center;
-    transition: opacity 0.3s var(--ease-nav);
+    min-height: 100lvh;
   }
 
   .feed-1col-inner {
@@ -135,7 +132,7 @@ const MOBILE_SLOTS = [
     top: 0;
     width: 100%;
     height: 100vh;
-    height: 100dvh;
+    height: 100lvh;
     overflow: hidden;
     overflow-x: visible;
     overflow-y: clip;
@@ -144,7 +141,6 @@ const MOBILE_SLOTS = [
   .feed-constellation {
     width: 100%;
     min-height: 100dvh;
-    transition: opacity 0.3s var(--ease-nav);
   }
 
   .constellation-grid {
@@ -201,7 +197,10 @@ const MOBILE_SLOTS = [
 
   function initHomeFeeds() {
     initFeedViewSwitcher();
-    initFeed1ColLoop();
+    const feed1Col = document.getElementById("feed-1col");
+    if (feed1Col?.classList.contains("is-active")) {
+      initFeed1ColLoop();
+    }
   }
 
   if (typeof window !== "undefined") {

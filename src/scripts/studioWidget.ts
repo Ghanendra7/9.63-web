@@ -51,14 +51,58 @@ function getNewYorkClockState(): NewYorkClockState {
   }
 }
 
+interface AnalogClockRefs {
+  root: HTMLElement;
+  hourHand: HTMLElement | null;
+  minuteHand: HTMLElement | null;
+  secondHand: HTMLElement | null;
+}
+
 let clockRafId: number | null = null;
 let lastFormattedTime = "";
+let activeDigitalEls: HTMLElement[] = [];
+let activeAnalogClocks: AnalogClockRefs[] = [];
+let clockEventsBound = false;
+
+function isClockElementVisible(el: HTMLElement, overlayOpen: boolean, isDesktop: boolean): boolean {
+  if (!el.isConnected) return false;
+  const overlay = el.closest("#studio-overlay");
+  if (overlay) {
+    return isDesktop && overlayOpen;
+  }
+  return true;
+}
+
+function collectVisibleClocks() {
+  const studioOverlay = document.getElementById("studio-overlay");
+  const overlayOpen = Boolean(studioOverlay?.classList.contains("is-open"));
+  const isDesktop = window.matchMedia("(min-width: 769px)").matches;
+
+  activeDigitalEls = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-studio-clock]"),
+  ).filter((el) => isClockElementVisible(el, overlayOpen, isDesktop));
+
+  activeAnalogClocks = Array.from(
+    document.querySelectorAll<HTMLElement>("[data-studio-clock-analog]"),
+  )
+    .filter((el) => isClockElementVisible(el, overlayOpen, isDesktop))
+    .map((root) => ({
+      root,
+      hourHand: root.querySelector<HTMLElement>("[data-clock-hand='hour']"),
+      minuteHand: root.querySelector<HTMLElement>("[data-clock-hand='minute']"),
+      secondHand: root.querySelector<HTMLElement>("[data-clock-hand='second']"),
+    }));
+}
+
+function stopStudioClocks() {
+  if (clockRafId !== null) {
+    window.cancelAnimationFrame(clockRafId);
+    clockRafId = null;
+  }
+}
 
 function tickStudioClocks() {
-  const digitalEls = document.querySelectorAll<HTMLElement>("[data-studio-clock]");
-  const analogEls = document.querySelectorAll<HTMLElement>("[data-studio-clock-analog]");
-
-  if (digitalEls.length === 0 && analogEls.length === 0) {
+  if (document.hidden || (activeDigitalEls.length === 0 && activeAnalogClocks.length === 0)) {
     clockRafId = null;
     return;
   }
@@ -67,37 +111,45 @@ function tickStudioClocks() {
 
   if (state.formatted !== lastFormattedTime) {
     lastFormattedTime = state.formatted;
-    digitalEls.forEach((el) => {
-      el.textContent = state.formatted;
-    });
+    for (let i = 0; i < activeDigitalEls.length; i++) {
+      activeDigitalEls[i].textContent = state.formatted;
+    }
   }
 
-  analogEls.forEach((clock) => {
-    const hourHand = clock.querySelector<HTMLElement>("[data-clock-hand='hour']");
-    const minuteHand = clock.querySelector<HTMLElement>("[data-clock-hand='minute']");
-    const secondHand = clock.querySelector<HTMLElement>("[data-clock-hand='second']");
-
-    if (hourHand) {
-      hourHand.style.transform = `translateX(-50%) rotate(${state.hourDeg}deg)`;
+  for (let i = 0; i < activeAnalogClocks.length; i++) {
+    const clock = activeAnalogClocks[i];
+    if (clock.hourHand) {
+      clock.hourHand.style.transform = `translateX(-50%) rotate(${state.hourDeg}deg)`;
     }
-    if (minuteHand) {
-      minuteHand.style.transform = `translateX(-50%) rotate(${state.minuteDeg}deg)`;
+    if (clock.minuteHand) {
+      clock.minuteHand.style.transform = `translateX(-50%) rotate(${state.minuteDeg}deg)`;
     }
-    if (secondHand) {
-      secondHand.style.transform = `translateX(-50%) rotate(${state.secondDeg}deg)`;
+    if (clock.secondHand) {
+      clock.secondHand.style.transform = `translateX(-50%) rotate(${state.secondDeg}deg)`;
     }
-  });
+  }
 
   clockRafId = window.requestAnimationFrame(tickStudioClocks);
 }
 
-function initStudioClocks() {
-  if (clockRafId !== null) {
-    window.cancelAnimationFrame(clockRafId);
-    clockRafId = null;
+function syncStudioClocks() {
+  stopStudioClocks();
+  collectVisibleClocks();
+  if (document.hidden || (activeDigitalEls.length === 0 && activeAnalogClocks.length === 0)) {
+    return;
   }
   lastFormattedTime = "";
   tickStudioClocks();
+}
+
+function initStudioClocks() {
+  if (!clockEventsBound) {
+    clockEventsBound = true;
+    window.addEventListener("studio-overlay-change", syncStudioClocks);
+    window.addEventListener("resize", syncStudioClocks, { passive: true });
+    document.addEventListener("visibilitychange", syncStudioClocks);
+  }
+  syncStudioClocks();
 }
 
 function initStudioCarousels() {

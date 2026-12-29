@@ -48,14 +48,13 @@ const label = image?.title || image?.alt || `Gallery item ${itemNum}`;
     <div class="constellation-media">
       {isVideo ? (
         <video
-          src={videoUrl}
+          data-src={videoUrl}
           poster={posterUrl}
           class="constellation-img primary-img"
-          autoplay
           loop
           muted
           playsinline
-          preload="metadata"
+          preload="none"
           aria-label={label}
         />
       ) : (

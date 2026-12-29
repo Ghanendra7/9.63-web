@@ -1,4 +1,28 @@
+interface GalleryController {
+  wrapper: HTMLElement;
+  onDocumentVisibilityChange: () => void;
+}
+
+const galleryControllers = new Set<GalleryController>();
+let visibilityListenerBound = false;
+
+function ensureVisibilityListener() {
+  if (visibilityListenerBound) return;
+  visibilityListenerBound = true;
+  document.addEventListener("visibilitychange", () => {
+    galleryControllers.forEach((ctrl) => {
+      if (!ctrl.wrapper.isConnected) {
+        galleryControllers.delete(ctrl);
+        return;
+      }
+      ctrl.onDocumentVisibilityChange();
+    });
+  });
+}
+
 export function initProjectGalleries() {
+  ensureVisibilityListener();
+
   const wrappers = document.querySelectorAll<HTMLElement>(
     "[data-project-media]",
   );
@@ -19,21 +43,34 @@ export function initProjectGalleries() {
 
     let currentIdx = 0;
     let autoplayTimer: number | null = null;
+    let slideStartTime = 0;
+    let remainingMs = AUTOPLAY_MS;
     let isVisible = false;
+    let hasStartedProgress = false;
 
-    function clearAutoplay() {
+    function clearAutoplay(saveRemaining = false) {
+      if (saveRemaining && autoplayTimer !== null && slideStartTime > 0) {
+        const elapsed = Date.now() - slideStartTime;
+        remainingMs = Math.max(0, remainingMs - elapsed);
+      }
       if (autoplayTimer !== null) {
         window.clearTimeout(autoplayTimer);
         autoplayTimer = null;
       }
+      slideStartTime = 0;
     }
 
-    function scheduleAutoplay() {
-      clearAutoplay();
+    function scheduleAutoplay(delayMs = remainingMs) {
+      clearAutoplay(false);
       if (total <= 1 || !isVisible || document.hidden) return;
+      remainingMs = Math.max(0, delayMs);
+      slideStartTime = Date.now();
       autoplayTimer = window.setTimeout(() => {
+        autoplayTimer = null;
+        slideStartTime = 0;
+        remainingMs = AUTOPLAY_MS;
         setSlide((currentIdx + 1) % total);
-      }, AUTOPLAY_MS);
+      }, remainingMs);
     }
 
     function hydrateSlide(idx: number) {
@@ -74,9 +111,27 @@ export function initProjectGalleries() {
       hydrateSlide((idx - 1 + total) % total);
     }
 
+    function syncSlideVideos() {
+      const allowPlay = isVisible && !document.hidden;
+      for (let i = 0; i < total; i++) {
+        const slide = slides[i];
+        if (!(slide instanceof HTMLVideoElement)) continue;
+        if (allowPlay && i === currentIdx) {
+          if (slide.paused && slide.getAttribute("src")) {
+            slide.play().catch(() => {});
+          }
+        } else if (!slide.paused) {
+          slide.pause();
+        }
+      }
+    }
+
     function setSlide(idx: number) {
       currentIdx = idx;
+      remainingMs = AUTOPLAY_MS;
+      hasStartedProgress = true;
       preloadAdjacentSlides(idx);
+      syncSlideVideos();
       if (track) {
         track.style.transform = `translate3d(calc(-${idx} * (100% + 6px)), 0, 0)`;
       }
@@ -97,49 +152,69 @@ export function initProjectGalleries() {
           dot.removeAttribute("aria-disabled");
         }
       });
-      scheduleAutoplay();
+      scheduleAutoplay(AUTOPLAY_MS);
     }
 
     let observer: IntersectionObserver | null = null;
 
-    function restartActiveDotAnimation() {
-      const activeDot = dots[currentIdx];
-      if (!activeDot) return;
-      activeDot.classList.remove("is-active");
-      // Avoid synchronous offsetWidth forced reflow during fast scrolling
-      window.requestAnimationFrame(() => {
-        if (currentIdx === Number(activeDot.dataset.dotIndex ?? 0) && isVisible) {
-          activeDot.classList.add("is-active");
-        }
-      });
-    }
-
-    function setVisibility(nextVisible: boolean, externalControl = false) {
+    function setVisibility(
+      nextVisible: boolean,
+      externalControl = false,
+      shouldPreloadAdjacent = true,
+    ) {
       if (externalControl && observer) {
         observer.disconnect();
         observer = null;
       }
-      if (isVisible === nextVisible && dotsContainer) {
-        dotsContainer.classList.toggle("is-paused", !nextVisible || document.hidden);
+      if (isVisible === nextVisible) {
+        dotsContainer?.classList.toggle("is-paused", !nextVisible || document.hidden);
+        syncSlideVideos();
+        if (nextVisible && !document.hidden && shouldPreloadAdjacent) {
+          preloadAdjacentSlides(currentIdx);
+        }
         if (nextVisible && !document.hidden && autoplayTimer === null) {
-          scheduleAutoplay();
+          scheduleAutoplay(remainingMs);
         }
         return;
       }
       isVisible = nextVisible;
       dotsContainer?.classList.toggle("is-paused", !isVisible || document.hidden);
+      syncSlideVideos();
       if (isVisible && !document.hidden) {
-        preloadAdjacentSlides(currentIdx);
-        restartActiveDotAnimation();
-        scheduleAutoplay();
+        if (shouldPreloadAdjacent) {
+          preloadAdjacentSlides(currentIdx);
+        }
+        if (!hasStartedProgress) {
+          hasStartedProgress = true;
+          remainingMs = AUTOPLAY_MS;
+        }
+        scheduleAutoplay(remainingMs);
       } else {
-        clearAutoplay();
+        clearAutoplay(true);
       }
     }
 
-    (wrapper as any).__setGalleryVisible = (nextVisible: boolean) => {
-      setVisibility(nextVisible, true);
+    (wrapper as any).__setGalleryVisible = (
+      nextVisible: boolean,
+      shouldPreloadAdjacent = true,
+    ) => {
+      setVisibility(nextVisible, true, shouldPreloadAdjacent);
     };
+
+    const controller: GalleryController = {
+      wrapper,
+      onDocumentVisibilityChange: () => {
+        const paused = document.hidden || !isVisible;
+        dotsContainer?.classList.toggle("is-paused", paused);
+        syncSlideVideos();
+        if (paused) {
+          clearAutoplay(true);
+        } else {
+          scheduleAutoplay(remainingMs);
+        }
+      },
+    };
+    galleryControllers.add(controller);
 
     if (total <= 1) return;
 
@@ -149,13 +224,16 @@ export function initProjectGalleries() {
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        if (dotIdx === currentIdx) return;
         isVisible = true;
         dotsContainer?.classList.remove("is-paused");
         setSlide(dotIdx);
       });
     });
 
-    const isGpuItem = Boolean(wrapper.closest(".is-gpu-item"));
+    const isGpuItem = Boolean(
+      wrapper.closest(".is-gpu-item") || wrapper.closest("#feed-1col"),
+    );
 
     if (!isGpuItem) {
       observer = new IntersectionObserver(
@@ -176,16 +254,6 @@ export function initProjectGalleries() {
         dotsContainer?.classList.add("is-paused");
       }
     }
-
-    document.addEventListener("visibilitychange", () => {
-      const paused = document.hidden || !isVisible;
-      dotsContainer?.classList.toggle("is-paused", paused);
-      if (paused) {
-        clearAutoplay();
-      } else {
-        scheduleAutoplay();
-      }
-    });
 
     // Touch: Swipe left/right to navigate images
     let touchStartX = 0;

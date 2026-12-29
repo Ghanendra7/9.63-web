@@ -1,6 +1,26 @@
 import { gsap } from "gsap";
 import { destroyFeed1ColLoop, initFeed1ColLoop } from "./feed1ColLoop";
 
+function setConstellationVideosActive(container: HTMLElement, active: boolean) {
+  const videos = container.querySelectorAll<HTMLVideoElement>("video");
+  videos.forEach((video) => {
+    if (active) {
+      const dataSrc = video.dataset.src;
+      if (dataSrc && !video.getAttribute("src")) {
+        video.setAttribute("src", dataSrc);
+        video.preload = "metadata";
+        delete video.dataset.src;
+        video.load();
+      }
+      if (video.paused && video.getAttribute("src")) {
+        video.play().catch(() => {});
+      }
+    } else if (!video.paused) {
+      video.pause();
+    }
+  });
+}
+
 export function initFeedViewSwitcher() {
   const feed1Col = document.getElementById("feed-1col");
   const feedConstellation = document.getElementById("feed-constellation");
@@ -34,6 +54,7 @@ export function initFeedViewSwitcher() {
     if (isMultiCol) {
       destroyFeed1ColLoop();
       if (animate) {
+        gsap.killTweensOf([feed1Col, feedConstellation]);
         gsap.to(feed1Col, {
           opacity: 0,
           duration: 0.2,
@@ -45,6 +66,7 @@ export function initFeedViewSwitcher() {
             feedConstellation.classList.add("is-active");
             feedFooter?.classList.remove("is-hidden");
             feedFooter?.classList.add("is-active");
+            setConstellationVideosActive(feedConstellation, true);
             window.scrollTo({ top: 0, behavior: "instant" });
             gsap.fromTo(
               feedConstellation,
@@ -65,9 +87,12 @@ export function initFeedViewSwitcher() {
         feedFooter?.classList.remove("is-hidden");
         feedFooter?.classList.add("is-active");
         feedConstellation.style.opacity = "1";
+        setConstellationVideosActive(feedConstellation, true);
       }
     } else {
+      setConstellationVideosActive(feedConstellation, false);
       if (animate) {
+        gsap.killTweensOf([feed1Col, feedConstellation]);
         gsap.to(feedConstellation, {
           opacity: 0,
           duration: 0.2,

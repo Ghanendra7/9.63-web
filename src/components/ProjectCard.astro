@@ -78,11 +78,10 @@ const slug =
                     poster={posterUrl}
                     class={`media-image slide-image ${isFirstSlide ? "is-active" : ""}`}
                     data-slide-index={imgIndex}
-                    autoplay={isFirstSlide ? true : undefined}
                     loop
                     muted
                     playsinline
-                    preload={isFirstSlide ? "metadata" : "none"}
+                    preload={isFirstSlide && !posterUrl ? "metadata" : "none"}
                     aria-label={
                       img.title || `${project.title} slide ${imgIndex + 1}`
                     }
@@ -112,6 +111,9 @@ const slug =
                 img.hotspot?.y != null ? Math.round(img.hotspot.y * 100) : 50;
               const objectPosition = `${focalX}% ${focalY}%`;
 
+              const isNearInitialCenter =
+                index <= 2 || index >= totalProjects - 2;
+
               return (
                 <img
                   src={isFirstSlide ? imgUrl : undefined}
@@ -124,7 +126,7 @@ const slug =
                   class={`media-image slide-image ${isFirstSlide ? "is-active" : ""}`}
                   data-slide-index={imgIndex}
                   style={`object-position: ${objectPosition};`}
-                  loading="eager"
+                  loading={isFirstSlide && isNearInitialCenter ? "eager" : "lazy"}
                   decoding="async"
                 />
               );
@@ -396,6 +398,18 @@ const slug =
     -webkit-backdrop-filter: none;
   }
 
+  .project-card.is-gpu-item .coming-soon-badge {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: rgba(240, 240, 240, 0.82);
+  }
+
+  .project-card.is-gpu-item .media-dots-indicator {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: rgba(0, 0, 0, 0.28);
+  }
+
   .info-pill-group {
     display: flex;
     align-items: center;
@@ -491,9 +505,25 @@ const slug =
       font-size: var(--text-size);
     }
 
+    .card-info {
+      max-width: 100%;
+    }
+
+    .info-pill-group {
+      max-width: 100%;
+      min-width: 0;
+    }
+
+    .title-group {
+      min-width: 0;
+    }
+
     .title-link {
       font-size: var(--text-size);
       gap: 5px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
     }
 
     .project-title,
@@ -518,8 +548,5 @@ const slug =
       initProjectGalleries();
     }
     document.addEventListener("astro:page-load", initProjectGalleries);
-    window.addEventListener("feed-view-change", () => {
-      setTimeout(initProjectGalleries, 50);
-    });
   }
 </script>
