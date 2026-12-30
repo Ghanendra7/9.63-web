@@ -2,9 +2,13 @@
 import Layout from "../layouts/Layout.astro";
 import JournalCard from "../components/JournalCard.astro";
 import EditorialFooter from "../components/EditorialFooter.astro";
-import { getJournals } from "../lib/journals";
+import { getJournalCategories, getJournals } from "../lib/journals";
 
-const journals = await getJournals();
+const journalCategories = await getJournalCategories();
+const journals = await getJournals(journalCategories);
+const highlightedCategories = journalCategories
+  .filter((cat) => cat.highlight)
+  .map((cat) => cat.title);
 ---
 
 <Layout title="9.63 | Journal" namespace="journal">
@@ -14,6 +18,7 @@ const journals = await getJournals();
         <JournalCard
           entry={entry}
           index={index}
+          highlightedCategories={highlightedCategories}
         />
       ))}
     </section>

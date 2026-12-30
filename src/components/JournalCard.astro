@@ -5,9 +5,11 @@ import { urlFor } from "../lib/sanity";
 interface Props {
   entry: JournalEntry;
   index: number;
+  highlightedCategories?: string[];
 }
 
-const { entry, index } = Astro.props;
+const { entry, index, highlightedCategories = [] } = Astro.props;
+const highlightedSet = new Set(highlightedCategories);
 
 const images = (entry.images && entry.images.length > 0)
   ? entry.images
@@ -81,13 +83,19 @@ const initialThumbSlots = hasMultipleImages
   </div>
 
   <div class="journal-col-right">
-    <div class="journal-category-wrap">
-      {entryCategories.map((cat) => (
-        <span class="journal-category-tag" data-category-badge data-badge-category={cat}>
-          {cat}
-        </span>
-      ))}
-    </div>
+    {entryCategories.length > 0 && (
+      <div class="journal-category-wrap">
+        {entryCategories.map((cat) => (
+          <span
+            class={`journal-category-tag ${highlightedSet.has(cat) ? "is-highlighted" : ""}`}
+            data-category-badge
+            data-badge-category={cat}
+          >
+            {cat}
+          </span>
+        ))}
+      </div>
+    )}
 
     <div class="journal-media-stage">
       <div class="journal-active-group">
@@ -262,8 +270,8 @@ const initialThumbSlots = hasMultipleImages
     color: var(--color-text-primary);
   }
 
-  .journal-category-tag[data-badge-category="In Another Form"],
-  .journal-category-tag[data-badge-category="In Another Form"].is-active-filter {
+  .journal-category-tag.is-highlighted,
+  .journal-category-tag.is-highlighted.is-active-filter {
     background-color: var(--color-red-pill);
     color: var(--color-red);
   }

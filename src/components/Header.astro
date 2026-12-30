@@ -1,5 +1,5 @@
 ---
-import { JOURNAL_CATEGORIES } from "../types/journal";
+import { getJournalCategories } from "../lib/journals";
 import { getSiteAudioTracks } from "../lib/audio";
 
 interface Props {
@@ -7,7 +7,10 @@ interface Props {
 }
 
 const { currentPath = Astro.url.pathname } = Astro.props;
-const siteAudioTracks = await getSiteAudioTracks();
+const [siteAudioTracks, journalCategories] = await Promise.all([
+  getSiteAudioTracks(),
+  getJournalCategories(),
+]);
 const siteAudio = siteAudioTracks[0] ?? null;
 const hasAudio = siteAudioTracks.length > 0;
 
@@ -311,9 +314,13 @@ const isCol3 = initialColView === "3";
             <span class="filter-dot" aria-hidden="true" />
             <span>All</span>
           </button>
-          {JOURNAL_CATEGORIES.map((cat) => (
-            <button type="button" class="journal-filter-pill" data-filter={cat}>
-              <span>{cat}</span>
+          {journalCategories.map((cat) => (
+            <button
+              type="button"
+              class={`journal-filter-pill ${cat.highlight ? "is-highlighted" : ""}`}
+              data-filter={cat.title}
+            >
+              <span>{cat.title}</span>
             </button>
           ))}
         </div>
@@ -399,13 +406,13 @@ const isCol3 = initialColView === "3";
       <span>All</span>
     </button>
     <div class="mobile-filter-chips">
-      {JOURNAL_CATEGORIES.map((cat) => (
+      {journalCategories.map((cat) => (
         <button
           type="button"
-          class="journal-filter-pill is-mobile-chip"
-          data-filter={cat}
+          class={`journal-filter-pill is-mobile-chip ${cat.highlight ? "is-highlighted" : ""}`}
+          data-filter={cat.title}
         >
-          <span>{cat}</span>
+          <span>{cat.title}</span>
         </button>
       ))}
     </div>
@@ -1227,9 +1234,7 @@ const isCol3 = initialColView === "3";
     width: 50%;
   }
 
-  .journal-filter-pill:hover:not(.is-active):not(
-      [data-filter="In Another Form"]
-    ) {
+  .journal-filter-pill:hover:not(.is-active):not(.is-highlighted) {
     background-color: var(--color-pill-frame);
     color: var(--color-text-primary);
   }
@@ -1244,9 +1249,9 @@ const isCol3 = initialColView === "3";
     color: var(--color-text-primary);
   }
 
-  .journal-filter-pill[data-filter="In Another Form"],
-  .journal-filter-pill[data-filter="In Another Form"]:hover,
-  .journal-filter-pill[data-filter="In Another Form"].is-active {
+  .journal-filter-pill.is-highlighted,
+  .journal-filter-pill.is-highlighted:hover,
+  .journal-filter-pill.is-highlighted.is-active {
     background-color: var(--color-red-pill);
     color: var(--color-red);
   }
@@ -1553,8 +1558,8 @@ const isCol3 = initialColView === "3";
     color: var(--color-text-primary);
   }
 
-  .is-mobile-chip[data-filter="In Another Form"],
-  .is-mobile-chip[data-filter="In Another Form"].is-active {
+  .is-mobile-chip.is-highlighted,
+  .is-mobile-chip.is-highlighted.is-active {
     background-color: var(--color-red-pill);
     color: var(--color-red);
   }

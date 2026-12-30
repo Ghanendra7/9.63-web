@@ -1,18 +1,26 @@
 import type { ProjectImage } from "./project";
 
-export const JOURNAL_CATEGORIES = [
-  "Brand Identity",
-  "Editorial or Print",
-  "Editorial",
-  "Brand Positioning",
-  "Digital Design",
-  "Case Study",
-  "Press & Features",
-  "In Another Form",
-  "Project Spotlights",
-] as const;
+export interface JournalCategoryItem {
+  _key?: string;
+  title: string;
+  highlight?: boolean;
+}
 
-export type JournalCategory = (typeof JOURNAL_CATEGORIES)[number];
+export const DEFAULT_JOURNAL_CATEGORIES: JournalCategoryItem[] = [
+  { title: "Brand Identity", highlight: false },
+  { title: "Editorial or Print", highlight: false },
+  { title: "Editorial", highlight: false },
+  { title: "Brand Positioning", highlight: false },
+  { title: "Digital Design", highlight: false },
+  { title: "Case Study", highlight: false },
+  { title: "Press & Features", highlight: false },
+  { title: "In Another Form", highlight: true },
+  { title: "Project Spotlights", highlight: false },
+];
+
+export const JOURNAL_CATEGORIES = DEFAULT_JOURNAL_CATEGORIES.map((c) => c.title);
+
+export type JournalCategory = string;
 
 export interface JournalEntry {
   _id: string;

@@ -1,18 +1,12 @@
 import { defineField, defineType } from "sanity";
 import { orderRankField, orderRankOrdering } from "@sanity/orderable-document-list";
 import { TwoColumnCategoriesInput } from "../components/TwoColumnCategoriesInput";
+import { DEFAULT_JOURNAL_CATEGORY_ITEMS } from "./journalCategories";
 
-export const JOURNAL_CATEGORY_OPTIONS = [
-  { title: "Brand Identity", value: "Brand Identity" },
-  { title: "Editorial or Print", value: "Editorial or Print" },
-  { title: "Editorial", value: "Editorial" },
-  { title: "Brand Positioning", value: "Brand Positioning" },
-  { title: "Digital Design", value: "Digital Design" },
-  { title: "Case Study", value: "Case Study" },
-  { title: "Press & Features", value: "Press & Features" },
-  { title: "In Another Form", value: "In Another Form" },
-  { title: "Project Spotlights", value: "Project Spotlights" },
-];
+export const JOURNAL_CATEGORY_OPTIONS = DEFAULT_JOURNAL_CATEGORY_ITEMS.map((item) => ({
+  title: item.title,
+  value: item.title,
+}));
 
 export const journalType = defineType({
   name: "journal",
@@ -39,10 +33,6 @@ export const journalType = defineType({
       title: "Categories",
       type: "array",
       of: [{ type: "string" }],
-      options: {
-        list: JOURNAL_CATEGORY_OPTIONS,
-        layout: "grid",
-      },
       components: {
         input: TwoColumnCategoriesInput,
       },

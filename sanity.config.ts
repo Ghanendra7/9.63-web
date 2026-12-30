@@ -26,41 +26,65 @@ export default defineConfig({
               .title("Gallery")
               .id("gallery")
               .child(S.document().schemaType("gallery").documentId("gallery")),
+            S.divider(),
+            S.listItem()
+              .title("Journals")
+              .id("journals-group")
+              .child(
+                S.list()
+                  .title("Journals")
+                  .items([
+                    orderableDocumentListDeskItem({
+                      type: "journal",
+                      title: "Entries",
+                      S,
+                      context,
+                    }),
+                    S.listItem()
+                      .title("Categories")
+                      .id("journalCategories")
+                      .child(
+                        S.document()
+                          .schemaType("journalCategories")
+                          .documentId("journalCategories")
+                      ),
+                  ])
+              ),
+            S.divider(),
             orderableDocumentListDeskItem({
               type: "approachStep",
               title: "Approach",
               S,
               context,
             }),
+            S.divider(),
             S.listItem()
               .title("Studio")
               .id("studioPage")
               .child(S.document().schemaType("studioPage").documentId("studioPage")),
-            orderableDocumentListDeskItem({
-              type: "journal",
-              title: "Journals",
-              S,
-              context,
-            }),
-            S.listItem()
-              .title("Music")
-              .id("siteAudio")
-              .child(S.document().schemaType("siteAudio").documentId("siteAudio")),
-            S.listItem()
-              .title("Footer")
-              .id("footer")
-              .child(S.document().schemaType("footer").documentId("footer")),
+            S.divider(),
             S.listItem()
               .title("Inquire")
               .id("inquirePage")
               .child(S.document().schemaType("inquirePage").documentId("inquirePage")),
             S.documentTypeListItem("inquirySubmission").title("Inquiries"),
+            S.divider(),
+            S.listItem()
+              .title("Footer")
+              .id("footer")
+              .child(S.document().schemaType("footer").documentId("footer")),
+            S.divider(),
+            S.listItem()
+              .title("Music")
+              .id("siteAudio")
+              .child(S.document().schemaType("siteAudio").documentId("siteAudio")),
             ...S.documentTypeListItems().filter(
               (listItem) =>
                 ![
                   "project",
                   "gallery",
                   "journal",
+                  "journalCategories",
                   "approachStep",
                   "studioPage",
                   "siteAudio",
