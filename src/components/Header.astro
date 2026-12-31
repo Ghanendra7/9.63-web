@@ -976,8 +976,24 @@ const isCol3 = initialColView === "3";
         calc(var(--nav-expand-duration) * 0.12);
   }
 
+  @keyframes audio-dot-pulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.3;
+    }
+  }
+
   .nav-play-btn.is-playing .play-icon {
     background-color: #1ddf07;
+    animation: audio-dot-pulse 2.8s ease-in-out infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-play-btn.is-playing .play-icon {
+      animation: none;
+    }
   }
 
   .nav-play-btn.is-expanded:not(.is-playing) .play-icon {
