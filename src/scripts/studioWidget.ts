@@ -153,14 +153,17 @@ function initStudioClocks() {
 }
 
 function initStudioCarousels() {
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const desktopQuery = window.matchMedia("(min-width: 769px)");
+  const AUTOPLAY_MS = 4500;
+
   document.querySelectorAll<HTMLElement>("[data-studio-journal]").forEach((card) => {
     if (card.dataset.bound === "true") return;
     card.dataset.bound = "true";
 
+    const track = card.querySelector<HTMLElement>("[data-studio-track]");
     const slides = Array.from(card.querySelectorAll<HTMLElement>("[data-studio-slide]"));
-    const counter = card.querySelector<HTMLElement>("[data-studio-counter]");
-    const prevDot = card.querySelector<HTMLButtonElement>("[data-studio-dot='prev']");
-    const nextDot = card.querySelector<HTMLButtonElement>("[data-studio-dot='next']");
+    const dotsContainer = card.querySelector<HTMLElement>("[data-studio-dots]");
     const indexDots = Array.from(card.querySelectorAll<HTMLButtonElement>("[data-studio-dot-index]"));
     const mediaTrigger = card.querySelector<HTMLElement>("[data-studio-media]");
 
@@ -168,45 +171,92 @@ function initStudioCarousels() {
     if (total === 0) return;
 
     let currentIndex = 0;
+    let autoplayTimer: number | null = null;
+    let isVisible = false;
+    let wasActive = false;
+
+    function clearAutoplay() {
+      if (autoplayTimer !== null) {
+        window.clearTimeout(autoplayTimer);
+        autoplayTimer = null;
+      }
+    }
+
+    function isCardActive(): boolean {
+      if (!card.isConnected || total <= 1 || document.hidden || prefersReducedMotion.matches) {
+        return false;
+      }
+      const overlay = card.closest("#studio-overlay");
+      if (overlay) {
+        return desktopQuery.matches && overlay.classList.contains("is-open");
+      }
+      return isVisible;
+    }
+
+    function scheduleAutoplay() {
+      clearAutoplay();
+      if (!isCardActive()) return;
+      autoplayTimer = window.setTimeout(() => {
+        autoplayTimer = null;
+        if (!isCardActive()) return;
+        render(currentIndex + 1);
+      }, AUTOPLAY_MS);
+    }
+
+    function syncDots() {
+      indexDots.forEach((dot, i) => {
+        dot.classList.remove("is-active");
+        if (i === currentIndex) {
+          void dot.offsetWidth;
+          dot.classList.add("is-active");
+          dot.setAttribute("aria-disabled", "true");
+        } else {
+          dot.removeAttribute("aria-disabled");
+        }
+      });
+    }
 
     function render(idx: number) {
       currentIndex = ((idx % total) + total) % total;
+      if (track) {
+        track.style.transform = `translate3d(calc(-${currentIndex} * (100% + 6px)), 0, 0)`;
+      }
       slides.forEach((slide, i) => {
         slide.classList.toggle("is-active", i === currentIndex);
       });
-      if (counter) {
-        counter.textContent = `${currentIndex + 1}/${total}`;
+      syncDots();
+      scheduleAutoplay();
+    }
+
+    function updatePlayState() {
+      if (!card.isConnected) {
+        clearAutoplay();
+        observer?.disconnect();
+        window.removeEventListener("studio-overlay-change", updatePlayState);
+        window.removeEventListener("resize", updatePlayState);
+        document.removeEventListener("visibilitychange", updatePlayState);
+        prefersReducedMotion.removeEventListener("change", updatePlayState);
+        return;
       }
-      if (indexDots.length > 0) {
-        indexDots.forEach((dot, i) => {
-          dot.classList.toggle("is-active", i === currentIndex);
-        });
-      } else if (prevDot && nextDot) {
-        // 2-dot indicator on desktop: highlight first dot on even slides, second on odd
-        const isSecondActive = total > 1 && currentIndex % 2 === 1;
-        prevDot.classList.toggle("is-active", !isSecondActive);
-        nextDot.classList.toggle("is-active", isSecondActive);
+      const active = isCardActive();
+      dotsContainer?.classList.toggle("is-paused", !active);
+      if (active) {
+        if (!wasActive) {
+          syncDots();
+          scheduleAutoplay();
+        }
+      } else {
+        clearAutoplay();
       }
+      wasActive = active;
     }
 
     indexDots.forEach((dot, i) => {
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
-        if (total > 1) render(i);
+        if (total > 1 && i !== currentIndex) render(i);
       });
-    });
-
-    prevDot?.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (total > 1) render(currentIndex - 1);
-    });
-
-    nextDot?.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      if (total > 1) render(currentIndex + 1);
     });
 
     let didSwipe = false;
@@ -246,7 +296,28 @@ function initStudioCarousels() {
       if (total > 1) render(currentIndex + 1);
     });
 
+    const isOverlayCard = Boolean(card.closest("#studio-overlay"));
+    let observer: IntersectionObserver | null = null;
+    if (!isOverlayCard && mediaTrigger) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          isVisible = entry.isIntersecting;
+          updatePlayState();
+        },
+        { threshold: 0.2 },
+      );
+      observer.observe(mediaTrigger);
+    }
+
+    window.addEventListener("studio-overlay-change", updatePlayState);
+    window.addEventListener("resize", updatePlayState, { passive: true });
+    document.addEventListener("visibilitychange", updatePlayState);
+    prefersReducedMotion.addEventListener("change", updatePlayState);
+
     render(0);
+    updatePlayState();
   });
 }
 
