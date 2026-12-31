@@ -32,7 +32,6 @@ export const journalType = defineType({
       name: "date",
       title: "Date",
       type: "date",
-      description: "Optional display date. Falls back to the entry creation date if left blank.",
       options: {
         dateFormat: "MMM D, YYYY",
       },
