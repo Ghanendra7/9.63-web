@@ -16,8 +16,10 @@ export const JOURNAL_CATEGORIES_QUERY = `*[_type == "journalCategories" && !(_id
 export const JOURNALS_QUERY = `*[_type == "journal" && !(_id in path('drafts.**'))] | order(orderRank asc) {
   _id,
   _type,
+  _createdAt,
   title,
   excerpt,
+  date,
   categories,
   category,
   images[] {

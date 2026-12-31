@@ -11,18 +11,44 @@ interface Props {
 const { entry, index, highlightedCategories = [] } = Astro.props;
 const highlightedSet = new Set(highlightedCategories);
 
-const images = (entry.images && entry.images.length > 0)
-  ? entry.images
-  : [
-      {
-        asset: { url: `/placeholders/pd${(index % 8) + 1}.png` },
-        alt: entry.title,
-      },
-    ];
+const images =
+  entry.images && entry.images.length > 0
+    ? entry.images
+    : [
+        {
+          asset: { url: `/placeholders/pd${(index % 8) + 1}.png` },
+          alt: entry.title,
+        },
+      ];
 
 const totalSlides = images.length;
 const hasMultipleImages = totalSlides > 1;
 const displayNumber = String(index + 1).padStart(2, "0");
+
+function formatJournalDate(raw?: string): string {
+  if (!raw) return "";
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw.trim());
+  const parsed = dateOnlyMatch
+    ? new Date(
+        Date.UTC(
+          Number(dateOnlyMatch[1]),
+          Number(dateOnlyMatch[2]) - 1,
+          Number(dateOnlyMatch[3]),
+        ),
+      )
+    : new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return "";
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(parsed);
+}
+
+const rawDate = entry.date || entry._createdAt;
+const displayDate = formatJournalDate(rawDate);
+
 const entryCategories =
   Array.isArray(entry.categories) && entry.categories.length > 0
     ? entry.categories
@@ -30,37 +56,32 @@ const entryCategories =
       ? [entry.category]
       : [];
 
-const resolvedImages = images.map((img, imgIndex) => {
+const resolvedImages = images.map((img) => {
   const hasAsset = Boolean(img.asset?._id || img.asset?._ref);
   const src = hasAsset
-    ? urlFor(img).width(1200).auto("format").url()
+    ? urlFor(img).width(840).quality(82).auto("format").url()
     : img.asset?.url || "";
-  const thumbSrc = hasAsset
-    ? urlFor(img).width(400).auto("format").url()
-    : img.asset?.url || "";
+  const srcset = hasAsset
+    ? [
+        `${urlFor(img).width(420).quality(80).auto("format").url()} 420w`,
+        `${urlFor(img).width(640).quality(80).auto("format").url()} 640w`,
+        `${urlFor(img).width(840).quality(82).auto("format").url()} 840w`,
+      ].join(", ")
+    : undefined;
+  const sizes = srcset
+    ? "(max-width: 768px) 100vw, (min-width: 1616px) 420px, 26vw"
+    : undefined;
   const focalX = img.hotspot?.x != null ? Math.round(img.hotspot.x * 100) : 50;
   const focalY = img.hotspot?.y != null ? Math.round(img.hotspot.y * 100) : 50;
 
   return {
     src,
-    thumbSrc,
-    alt: img.alt || `${entry.title} | image ${imgIndex + 1}`,
+    srcset,
+    sizes,
+    alt: "",
     objectPosition: `${focalX}% ${focalY}%`,
   };
 });
-
-// Initial upcoming thumbnails for desktop infinite slider (slots 1..N-1)
-const initialThumbSlots = hasMultipleImages
-  ? Array.from({ length: Math.min(totalSlides - 1, 4) }, (_, offset) => {
-      const targetIdx = (offset + 1) % totalSlides;
-      return {
-        offset: offset + 1,
-        targetIdx,
-        counter: `${targetIdx + 1}/${totalSlides}`,
-        ...resolvedImages[targetIdx],
-      };
-    })
-  : [];
 ---
 
 <article
@@ -76,9 +97,19 @@ const initialThumbSlots = hasMultipleImages
       <span>{displayNumber}</span>
     </div>
 
+    {displayDate && (
+      <time
+        class="journal-date"
+        datetime={rawDate}
+        aria-label={`Published ${displayDate}`}
+      >
+        {displayDate}
+      </time>
+    )}
+
     <div class="journal-copy">
       <h2 class="journal-title">{entry.title}</h2>
-      <p class="journal-excerpt">{entry.excerpt}</p>
+      <p class="journal-excerpt is-clamped" data-journal-excerpt>{entry.excerpt}</p>
     </div>
   </div>
 
@@ -97,71 +128,51 @@ const initialThumbSlots = hasMultipleImages
       </div>
     )}
 
-    <div class="journal-media-stage">
-      <div class="journal-active-group">
-        <div class="journal-active-frame" data-active-frame>
-          <div class="journal-slides-track" data-slides-track>
-            {resolvedImages.map((img, imgIdx) => (
+    <div class="journal-media-stage" data-media-stage>
+      <div class="journal-slides-track" data-slides-track>
+        {resolvedImages.map((img, imgIdx) => {
+          const isActive = imgIdx === 0;
+          return (
+            <div
+              class={`journal-slide-item ${isActive ? "is-active" : ""}`}
+              data-slide-index={imgIdx}
+              data-slot={imgIdx}
+              role={hasMultipleImages && !isActive ? "button" : undefined}
+              tabindex={hasMultipleImages && !isActive ? 0 : undefined}
+              aria-label={
+                hasMultipleImages && !isActive
+                  ? `View image ${imgIdx + 1} of ${totalSlides}`
+                  : undefined
+              }
+            >
               <img
                 src={img.src}
-                data-thumb-src={img.thumbSrc}
+                srcset={img.srcset}
+                sizes={img.sizes}
                 alt={img.alt}
-                class={`journal-slide-img ${imgIdx === 0 ? "is-active" : ""}`}
-                data-slide-index={imgIdx}
+                class="journal-slide-img"
                 style={`object-position: ${img.objectPosition};`}
-                loading={index < 2 && imgIdx === 0 ? "eager" : "lazy"}
+                loading={index < 2 && imgIdx < 3 ? "eager" : "lazy"}
                 decoding="async"
               />
-            ))}
-          </div>
-
-          {hasMultipleImages && (
-            <div class="journal-mobile-dots" aria-label="Slide pagination">
-              {resolvedImages.map((_, dotIdx) => (
-                <button
-                  type="button"
-                  class={`journal-dot ${dotIdx === 0 ? "is-active" : ""}`}
-                  data-dot-index={dotIdx}
-                  aria-label={`Go to image ${dotIdx + 1} of ${totalSlides}`}
-                  aria-disabled={dotIdx === 0 ? "true" : undefined}
-                >
-                  <span class="journal-dot-icon" />
-                </button>
-              ))}
             </div>
-          )}
-        </div>
-
-        <span class="journal-counter journal-active-counter" data-active-counter>
-          1/{totalSlides}
-        </span>
+          );
+        })}
       </div>
 
       {hasMultipleImages && (
-        <div class="journal-thumbs-viewport" aria-label="Upcoming journal images">
-          <div class="journal-thumbs-track" data-thumbs-track>
-            {initialThumbSlots.map((slot) => (
-              <div class="journal-thumb-item" data-thumb-offset={slot.offset}>
-                <button
-                  type="button"
-                  class="journal-thumb-btn"
-                  aria-label={`View image ${slot.targetIdx + 1} of ${totalSlides}`}
-                >
-                  <img
-                    src={slot.thumbSrc}
-                    alt={slot.alt}
-                    class="journal-thumb-img"
-                    style={`object-position: ${slot.objectPosition};`}
-                    loading="lazy"
-                    decoding="async"
-                  />
-                </button>
-                <span class="journal-counter journal-thumb-counter" data-thumb-counter>
-                  {slot.counter}
-                </span>
-              </div>
-            ))}
-          </div>
+        <div class="journal-mobile-dots" aria-label="Slide pagination">
+          {resolvedImages.map((_, dotIdx) => (
+            <button
+              type="button"
+              class={`journal-dot ${dotIdx === 0 ? "is-active" : ""}`}
+              data-dot-index={dotIdx}
+              aria-label={`Go to image ${dotIdx + 1} of ${totalSlides}`}
+              aria-disabled={dotIdx === 0 ? "true" : undefined}
+            >
+              <span class="journal-dot-icon" />
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -205,6 +216,10 @@ const initialThumbSlots = hasMultipleImages
     flex-shrink: 0;
   }
 
+  .journal-date {
+    display: none;
+  }
+
   .journal-copy {
     display: flex;
     flex-direction: column;
@@ -232,6 +247,37 @@ const initialThumbSlots = hasMultipleImages
     margin: 0;
   }
 
+  .journal-excerpt.is-clamped {
+    display: -webkit-box;
+    -webkit-line-clamp: 6;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  :global(.journal-more-btn) {
+    appearance: none;
+    background: transparent;
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: inline;
+    font-family: inherit;
+    font-size: var(--text-size);
+    font-weight: 400;
+    line-height: var(--text-leading);
+    letter-spacing: var(--text-tracking);
+    color: var(--color-text-primary);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: opacity 0.2s ease;
+  }
+
+  @media (hover: hover) {
+    :global(.journal-more-btn:hover) {
+      opacity: 0.55;
+    }
+  }
+
   .journal-col-right {
     position: relative;
     display: flex;
@@ -243,7 +289,7 @@ const initialThumbSlots = hasMultipleImages
     position: absolute;
     top: 0;
     right: 0;
-    z-index: 2;
+    z-index: 5;
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
@@ -277,106 +323,136 @@ const initialThumbSlots = hasMultipleImages
   }
 
   .journal-media-stage {
-    display: flex;
-    align-items: flex-end;
-    gap: 48px;
-    width: 100%;
-    min-width: 0;
-  }
-
-  .journal-active-group {
+    --j-s1: clamp(190px, 26vw, 420px);
+    --j-scale-2: 0.5;
+    --j-scale-rest: 0.5;
+    --j-s2: calc(var(--j-s1) * var(--j-scale-2));
+    --j-s3: calc(var(--j-s1) * var(--j-scale-rest));
+    --j-gap: 12px;
     position: relative;
-    display: flex;
-    align-items: flex-start;
-    flex: 0 0 auto;
-  }
-
-  .journal-active-frame {
-    width: 420px;
-    aspect-ratio: 1 / 1;
-    border-radius: var(--radius-card);
+    width: calc(100% + var(--pad));
+    height: var(--j-s1);
+    margin-right: calc(-1 * var(--pad));
     overflow: hidden;
-    position: relative;
-    background-color: rgba(240, 240, 240, 0.4);
     touch-action: pan-y;
   }
 
   .journal-slides-track {
-    display: flex;
+    position: relative;
     width: 100%;
     height: 100%;
-    gap: 6px;
-    transition: transform 0.666s cubic-bezier(0.57, 0, 0, 1);
-    will-change: transform;
+  }
+
+  .journal-slide-item,
+  :global(.journal-slide-ghost) {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: var(--j-s1);
+    height: var(--j-s1);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+    background-color: rgba(240, 240, 240, 0.4);
+    transform-origin: left bottom;
+    opacity: 0.5;
+    transition:
+      transform 1.4s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 0.25s ease;
+    will-change: transform, opacity;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    cursor: pointer;
+  }
+
+  .journal-slides-track.is-switching .journal-slide-item,
+  :global(.journal-slide-ghost) {
+    transition:
+      transform 1.4s cubic-bezier(0.65, 0, 0.35, 1),
+      opacity 1.4s cubic-bezier(0.65, 0, 0.35, 1);
+  }
+
+  .journal-slide-item {
+    transform: translate3d(
+        calc(var(--j-s1) + var(--j-s2) + var(--j-s3) * 3 + var(--j-gap) * 5),
+        0,
+        0
+      )
+      scale(var(--j-scale-rest));
+  }
+
+  .journal-slide-item[data-slot="0"] {
+    transform: translate3d(0px, 0, 0) scale(1);
+  }
+
+  .journal-slide-item[data-slot="1"] {
+    transform: translate3d(calc(var(--j-s1) + var(--j-gap)), 0, 0)
+      scale(var(--j-scale-2));
+  }
+
+  .journal-slide-item[data-slot="2"] {
+    transform: translate3d(
+        calc(var(--j-s1) + var(--j-s2) + var(--j-gap) * 2),
+        0,
+        0
+      )
+      scale(var(--j-scale-rest));
+  }
+
+  .journal-slide-item[data-slot="3"] {
+    transform: translate3d(
+        calc(var(--j-s1) + var(--j-s2) + var(--j-s3) + var(--j-gap) * 3),
+        0,
+        0
+      )
+      scale(var(--j-scale-rest));
+  }
+
+  .journal-slide-item[data-slot="4"] {
+    transform: translate3d(
+        calc(var(--j-s1) + var(--j-s2) + var(--j-s3) * 2 + var(--j-gap) * 4),
+        0,
+        0
+      )
+      scale(var(--j-scale-rest));
+  }
+
+  :global(.journal-slide-ghost) {
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  .journal-slide-item.is-active {
+    z-index: 2;
+    opacity: 1;
+    cursor: default;
+  }
+
+  .journal-slide-item.is-entering {
+    transition: none !important;
+  }
+
+  .journal-slide-item.is-offstage,
+  .journal-slide-item.is-exiting {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .journal-slide-item.is-exiting {
+    z-index: 1;
+  }
+
+  @media (hover: hover) {
+    .journal-slide-item:not(.is-active):not(.is-offstage):not(.is-exiting):hover {
+      opacity: 0.85;
+    }
   }
 
   .journal-slide-img {
-    flex: 0 0 100%;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    border-radius: var(--radius-card);
-    pointer-events: none;
-    user-select: none;
-    -webkit-user-drag: none;
-  }
-
-  .journal-counter {
-    position: absolute;
-    top: 2px;
-    left: calc(100% + var(--gutter));
-    font-size: var(--text-size);
-    line-height: var(--text-leading);
-    letter-spacing: var(--text-tracking);
-    color: var(--color-text-primary);
-    white-space: nowrap;
-    user-select: none;
-    pointer-events: none;
-  }
-
-  .journal-thumbs-viewport {
-    flex: 1 1 0%;
-    min-width: 0;
-    overflow: hidden;
-    margin-right: calc(-1 * var(--pad));
-  }
-
-  .journal-thumbs-track {
-    display: flex;
-    align-items: flex-end;
-    gap: 48px;
-  }
-
-  .journal-thumb-item {
-    position: relative;
-    display: flex;
-    align-items: flex-start;
-    flex-shrink: 0;
-    opacity: 0.5;
-    transition: opacity 0.25s ease;
-  }
-
-  .journal-thumb-item:hover {
-    opacity: 0.85;
-  }
-
-  .journal-thumb-btn {
-    width: 200px;
-    aspect-ratio: 1 / 1;
-    border-radius: var(--radius-card);
-    overflow: hidden;
-    border: none;
-    padding: 0;
-    background-color: rgba(240, 240, 240, 0.4);
-    cursor: pointer;
-    position: relative;
-  }
-
-  .journal-thumb-img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
     display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
   }
@@ -385,21 +461,11 @@ const initialThumbSlots = hasMultipleImages
     display: none;
   }
 
-  @media (max-width: 1024px) and (min-width: 769px) {
-    .journal-active-frame {
-      width: clamp(190px, 23vw, 260px);
-    }
-
-    .journal-thumb-btn {
-      width: clamp(92px, 11vw, 130px);
-    }
-  }
-
   @media (max-width: 768px) {
     .journal-card {
       display: flex;
-      flex-direction: column;
-      align-items: flex-start;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 0;
     }
 
@@ -410,31 +476,53 @@ const initialThumbSlots = hasMultipleImages
 
     .journal-media-stage {
       order: 1;
+      flex: 0 0 100%;
       width: 100%;
-      display: block;
-    }
-
-    .journal-active-group {
-      width: 100%;
-      display: block;
-    }
-
-    .journal-active-frame {
-      width: 100%;
+      height: auto;
       aspect-ratio: 1 / 1;
+      margin-right: 0;
+      margin-bottom: 14px;
+      border-radius: var(--radius-card);
+      overflow: hidden;
+      background-color: rgba(240, 240, 240, 0.4);
     }
 
-    .journal-active-counter,
-    .journal-thumbs-viewport {
+    .journal-slides-track {
+      display: flex;
+      width: 100%;
+      height: 100%;
+      gap: 6px;
+      transition: transform 0.666s cubic-bezier(0.57, 0, 0, 1);
+      will-change: transform;
+    }
+
+    .journal-slide-item {
+      position: static;
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      transform: none !important;
+      opacity: 1 !important;
+      transition: none;
+      will-change: auto;
+      cursor: default;
+      pointer-events: auto;
+    }
+
+    :global(.journal-slide-ghost) {
       display: none;
     }
 
+    .journal-slide-img {
+      border-radius: var(--radius-card);
+    }
+
     .journal-mobile-dots {
-      --carousel-dot-size: 8px;
+      --carousel-dot-size: 6px;
       --carousel-autoplay-duration: 4500ms;
       position: absolute;
       left: 50%;
-      bottom: 16px;
+      bottom: 12px;
       transform: translateX(-50%);
       z-index: 10;
       display: flex;
@@ -442,11 +530,11 @@ const initialThumbSlots = hasMultipleImages
       justify-content: center;
       width: fit-content;
       padding: var(--carousel-dot-size);
-      gap: calc(var(--carousel-dot-size) * 1.25);
+      gap: calc(var(--carousel-dot-size) * 1.1);
       border-radius: 9999px;
       background-color: rgba(0, 0, 0, 0.1);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       pointer-events: none;
     }
 
@@ -474,8 +562,6 @@ const initialThumbSlots = hasMultipleImages
       width: var(--carousel-dot-size);
       border-radius: calc(var(--carousel-dot-size) / 2);
       background-color: #ffffff;
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
       transition:
         background-color 0.35s ease,
         width 0.666s cubic-bezier(0.57, 0, 0, 1);
@@ -497,10 +583,13 @@ const initialThumbSlots = hasMultipleImages
     }
 
     .journal-dot.is-active .journal-dot-icon::after {
-      animation: journal-dot-progress var(--carousel-autoplay-duration) linear forwards;
+      animation: journal-dot-progress var(--carousel-autoplay-duration) linear
+        forwards;
     }
 
-    .journal-mobile-dots.is-paused .journal-dot.is-active .journal-dot-icon::after {
+    .journal-mobile-dots.is-paused
+      .journal-dot.is-active
+      .journal-dot-icon::after {
       animation-play-state: paused;
     }
 
@@ -514,8 +603,7 @@ const initialThumbSlots = hasMultipleImages
     }
 
     .journal-number {
-      order: 3;
-      margin-top: 14px;
+      order: 2;
       width: 30px;
       height: 30px;
       padding: 0;
@@ -525,10 +613,30 @@ const initialThumbSlots = hasMultipleImages
       align-items: center;
       justify-content: center;
       color: var(--color-text-primary);
+      flex: 0 0 auto;
+    }
+
+    .journal-date {
+      order: 3;
+      height: var(--header-height);
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      background-color: var(--color-pill-frame);
+      color: var(--color-gris-03);
+      font-size: var(--text-size);
+      line-height: var(--text-leading);
+      letter-spacing: var(--text-tracking);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      flex: 0 0 auto;
     }
 
     .journal-copy {
-      order: 4;
+      order: 5;
+      flex: 0 0 100%;
+      width: 100%;
       margin-top: 12px;
       max-width: 100%;
       padding-right: 0;
@@ -539,12 +647,17 @@ const initialThumbSlots = hasMultipleImages
       padding-top: 0;
     }
 
+    .journal-excerpt.is-clamped {
+      -webkit-line-clamp: 4;
+    }
+
     .journal-category-wrap {
-      position: static;
-      order: 5;
-      margin-top: 20px;
-      justify-content: flex-start;
-      max-width: 100%;
+      display: contents;
+    }
+
+    .journal-category-tag {
+      order: 4;
+      flex: 0 0 auto;
     }
   }
 </style>

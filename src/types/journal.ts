@@ -25,8 +25,10 @@ export type JournalCategory = string;
 export interface JournalEntry {
   _id: string;
   _type?: "journal";
+  _createdAt?: string;
   title: string;
   excerpt: string;
+  date?: string;
   categories: string[];
   category?: string;
   images: ProjectImage[];
