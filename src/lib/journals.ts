@@ -112,6 +112,7 @@ export async function getJournals(
               : [];
 
         const normalizedCategories = rawCategories
+          .filter((cat): cat is string => typeof cat === "string")
           .map((cat) => normalizeCategory(cat.trim()))
           .filter((cat) => cat.length > 0 && activeCategorySet.has(cat));
 

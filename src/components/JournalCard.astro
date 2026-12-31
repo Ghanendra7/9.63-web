@@ -46,7 +46,7 @@ function formatJournalDate(raw?: string): string {
   }).format(parsed);
 }
 
-const rawDate = entry.date || entry._createdAt;
+const rawDate = entry.date?.trim() || entry._createdAt;
 const displayDate = formatJournalDate(rawDate);
 
 const entryCategories =

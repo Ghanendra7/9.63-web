@@ -1,8 +1,28 @@
-export function initJournalPage() {
-  const feed = document.getElementById("journal-feed");
+export function destroyJournalPage() {
+  if (typeof window === "undefined") return;
+  if ((window as any).__journalFilterHandler) {
+    window.removeEventListener("journal-filter-change", (window as any).__journalFilterHandler);
+    delete (window as any).__journalFilterHandler;
+  }
+  if ((window as any).__journalVisibilityCleanup) {
+    (window as any).__journalVisibilityCleanup();
+  }
+  if ((window as any).__journalExcerptResizeHandler) {
+    window.removeEventListener("resize", (window as any).__journalExcerptResizeHandler);
+    delete (window as any).__journalExcerptResizeHandler;
+  }
+}
+
+export function initJournalPage(root: ParentNode = document) {
+  const scope =
+    root && typeof (root as ParentNode).querySelector === "function"
+      ? root
+      : document;
+  const feed = scope.querySelector<HTMLElement>("#journal-feed");
   if (!feed) return;
 
   const cards = Array.from(feed.querySelectorAll<HTMLElement>("[data-journal-card]"));
+  let triggerVisibilitySync: (() => void) | null = null;
 
   // Reset filter UI to All when entering the Journal page
   if (typeof window !== "undefined" && (window as any).syncJournalFilterState) {
@@ -10,6 +30,7 @@ export function initJournalPage() {
   }
 
   function applyFilter(categories: string[]) {
+    if (!feed?.isConnected) return;
     const selected = new Set(categories);
     const hasSelection = selected.size > 0;
 
@@ -34,6 +55,8 @@ export function initJournalPage() {
       });
       feed?.appendChild(card);
     });
+
+    triggerVisibilitySync?.();
   }
 
   // Bind filter listener to the currently mounted feed (safe across Barba navigations)
@@ -48,6 +71,7 @@ export function initJournalPage() {
 
   // Initialize zoom-in carousel for each journal card
   const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const visibilitySyncers: Array<{ card: HTMLElement; checkVisibility: () => void }> = [];
 
   cards.forEach((card, cardIdx) => {
     if ((card as any).__journalCarouselInit) return;
@@ -359,17 +383,19 @@ export function initJournalPage() {
       });
     });
 
-    // Desktop: pause autoplay on hover so clicks don't fight the timer
-    mediaStage.addEventListener("mouseenter", () => {
-      if (mobileQuery.matches) return;
+    // Desktop: pause autoplay on real mouse hover only (avoid synthetic touch mouseenter)
+    mediaStage.addEventListener("pointerenter", (e: PointerEvent) => {
+      if (mobileQuery.matches || e.pointerType !== "mouse") return;
       isHovered = true;
       clearAutoplay();
     });
 
-    mediaStage.addEventListener("mouseleave", () => {
-      if (mobileQuery.matches) return;
+    mediaStage.addEventListener("pointerleave", (e: PointerEvent) => {
+      if (mobileQuery.matches || e.pointerType !== "mouse") return;
       isHovered = false;
-      scheduleAutoplay(false);
+      if (autoplayTimer === null) {
+        scheduleAutoplay(false);
+      }
     });
 
     // Mobile: dot clicks
@@ -377,56 +403,133 @@ export function initJournalPage() {
       dot.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        isVisible = true;
+        dotsContainer?.classList.toggle("is-paused", !shouldAutoplay() || !mobileQuery.matches);
         const target = Number(dot.dataset.dotIndex ?? 0);
         syncUI(target);
       });
     });
 
-    const updatePlayState = () => {
-      if (!card.isConnected) {
+    let wasConnected = card.isConnected;
+    let wasPaused = true;
+
+    const restartActiveDotAnimation = () => {
+      const activeDot = dots[activeIdx];
+      if (!activeDot) return;
+      activeDot.classList.remove("is-active");
+      void activeDot.offsetWidth;
+      activeDot.classList.add("is-active");
+    };
+
+    const computeIsVisible = (): boolean => {
+      if (!card.isConnected) return false;
+      const rect = mediaStage.getBoundingClientRect();
+      if (rect.height <= 0 || rect.width <= 0) return false;
+      const vh = window.innerHeight || document.documentElement.clientHeight;
+      const visiblePx = Math.min(rect.bottom, vh) - Math.max(rect.top, 0);
+      if (visiblePx <= 0) return false;
+      return visiblePx >= Math.min(rect.height * 0.2, vh * 0.2);
+    };
+
+    const updatePlayState = (restartDot = false) => {
+      if (card.isConnected) {
+        wasConnected = true;
+      } else if (wasConnected) {
         clearAutoplay();
         clearPendingTransition(false);
         observer.disconnect();
-        document.removeEventListener("visibilitychange", updatePlayState);
+        document.removeEventListener("visibilitychange", onEnvChange);
         mobileQuery.removeEventListener("change", handleBreakpointChange);
-        prefersReducedMotion.removeEventListener("change", updatePlayState);
+        prefersReducedMotion.removeEventListener("change", onEnvChange);
+        return;
+      } else {
         return;
       }
+
       const paused = !shouldAutoplay();
       dotsContainer?.classList.toggle("is-paused", paused || !mobileQuery.matches);
+
       if (!paused) {
-        const useStagger = !hasScheduledOnce;
-        hasScheduledOnce = true;
-        scheduleAutoplay(useStagger);
+        if ((wasPaused || restartDot) && mobileQuery.matches) {
+          restartActiveDotAnimation();
+        }
+        // Only schedule if no timer is currently active (avoid resetting in-flight autoplay on scroll)
+        if (autoplayTimer === null) {
+          const useStagger = !hasScheduledOnce;
+          hasScheduledOnce = true;
+          scheduleAutoplay(useStagger);
+        }
       } else {
         clearAutoplay();
       }
+      wasPaused = paused;
+    };
+
+    const checkVisibility = () => {
+      if (!card.isConnected) {
+        updatePlayState();
+        return;
+      }
+      const nextVisible = computeIsVisible();
+      if (!nextVisible) {
+        isHovered = false;
+      }
+      if (nextVisible !== isVisible) {
+        isVisible = nextVisible;
+        updatePlayState(nextVisible);
+      } else if (isVisible && shouldAutoplay() && autoplayTimer === null) {
+        updatePlayState(false);
+      }
+    };
+
+    const onEnvChange = () => {
+      isVisible = computeIsVisible();
+      if (!isVisible) {
+        isHovered = false;
+      }
+      updatePlayState();
     };
 
     const handleBreakpointChange = () => {
       isHovered = false;
+      clearAutoplay();
       if (mobileQuery.matches) {
         applyMobilePositions();
       } else {
         applyDesktopStaticPositions();
       }
-      updatePlayState();
+      isVisible = computeIsVisible();
+      updatePlayState(true);
     };
 
     const observer = new IntersectionObserver(
       (entries) => {
         const entry = entries[0];
         if (!entry) return;
-        isVisible = entry.isIntersecting;
-        updatePlayState();
+        const nextVisible = entry.isIntersecting || computeIsVisible();
+        if (nextVisible !== isVisible) {
+          isVisible = nextVisible;
+          updatePlayState(nextVisible);
+        } else if (isVisible && shouldAutoplay() && autoplayTimer === null) {
+          updatePlayState(false);
+        }
       },
-      { threshold: 0.2 }
+      { threshold: [0, 0.2] }
     );
     observer.observe(mediaStage);
 
-    document.addEventListener("visibilitychange", updatePlayState);
+    document.addEventListener("visibilitychange", onEnvChange);
     mobileQuery.addEventListener("change", handleBreakpointChange);
-    prefersReducedMotion.addEventListener("change", updatePlayState);
+    prefersReducedMotion.addEventListener("change", onEnvChange);
+
+    // Sync visibility immediately (don't wait passively for IntersectionObserver)
+    isVisible = computeIsVisible();
+    updatePlayState(isVisible);
+    window.requestAnimationFrame(() => {
+      checkVisibility();
+    });
+
+    visibilitySyncers.push({ card, checkVisibility });
 
     // Mobile: infinite horizontal touch swipe on media stage
     let touchStartX = 0;
@@ -470,6 +573,8 @@ export function initJournalPage() {
         const diffX = touchEndX - touchStartX;
         const diffY = touchEndY - touchStartY;
         if (Math.abs(diffX) > 30 && Math.abs(diffX) > Math.abs(diffY)) {
+          isVisible = true;
+          dotsContainer?.classList.toggle("is-paused", !shouldAutoplay() || !mobileQuery.matches);
           if (diffX < 0) {
             syncUI(activeIdx + 1);
           } else {
@@ -480,7 +585,61 @@ export function initJournalPage() {
       },
       { passive: true }
     );
+
+    mediaStage.addEventListener(
+      "touchcancel",
+      () => {
+        isSwiping = false;
+      },
+      { passive: true }
+    );
   });
+
+  // Fallback visibility sync on scroll/pageshow/focus so autoplay never stalls on first frame
+  if (visibilitySyncers.length > 0) {
+    if ((window as any).__journalVisibilityCleanup) {
+      (window as any).__journalVisibilityCleanup();
+    }
+
+    let visRafId: number | null = null;
+    const syncAllVisibility = () => {
+      visRafId = null;
+      for (let i = visibilitySyncers.length - 1; i >= 0; i--) {
+        if (!visibilitySyncers[i].card.isConnected) {
+          visibilitySyncers.splice(i, 1);
+          continue;
+        }
+        visibilitySyncers[i].checkVisibility();
+      }
+      if (visibilitySyncers.length === 0) {
+        cleanupVisibilityListeners();
+      }
+    };
+
+    const scheduleVisibilitySync = () => {
+      if (visRafId !== null) return;
+      visRafId = window.requestAnimationFrame(syncAllVisibility);
+    };
+
+    const cleanupVisibilityListeners = () => {
+      if (visRafId !== null) {
+        window.cancelAnimationFrame(visRafId);
+        visRafId = null;
+      }
+      window.removeEventListener("scroll", scheduleVisibilitySync);
+      window.removeEventListener("pageshow", scheduleVisibilitySync);
+      window.removeEventListener("focus", scheduleVisibilitySync);
+      if ((window as any).__journalVisibilityCleanup === cleanupVisibilityListeners) {
+        delete (window as any).__journalVisibilityCleanup;
+      }
+    };
+
+    (window as any).__journalVisibilityCleanup = cleanupVisibilityListeners;
+    triggerVisibilitySync = scheduleVisibilitySync;
+    window.addEventListener("scroll", scheduleVisibilitySync, { passive: true });
+    window.addEventListener("pageshow", scheduleVisibilitySync, { passive: true });
+    window.addEventListener("focus", scheduleVisibilitySync, { passive: true });
+  }
 
   // Initialize Instagram-style inline "… more" expand for overflowing journal excerpts
   const excerptControls: Array<{ card: HTMLElement; sync: () => void }> = [];
@@ -508,16 +667,16 @@ export function initJournalPage() {
     const formatPrefix = (endIdx: number): string => {
       let slice = fullText.slice(0, endIdx).trimEnd();
       if (endIdx < fullText.length && !/\s/.test(fullText[endIdx])) {
-        const lastSpace = slice.lastIndexOf(" ");
-        if (lastSpace > 0) {
-          slice = slice.slice(0, lastSpace);
+        const lastWs = slice.search(/\s\S*$/);
+        if (lastWs > 0) {
+          slice = slice.slice(0, lastWs);
         }
       }
       return slice.replace(/[\s.,;:!?…]+$/, "");
     };
 
     const sync = () => {
-      if (!card.isConnected) return;
+      if (!card.isConnected || excerpt.clientWidth <= 0) return;
       if (isExpanded) {
         excerpt.classList.remove("is-clamped");
         excerpt.textContent = fullText;
@@ -589,7 +748,11 @@ export function initJournalPage() {
     }
 
     let resizeTimer: number | null = null;
+    let lastWidth = window.innerWidth;
     const onResize = () => {
+      // Ignore iOS Safari toolbar height changes during momentum scroll
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
       if (resizeTimer !== null) window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(() => {
         resizeTimer = null;

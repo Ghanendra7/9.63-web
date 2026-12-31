@@ -1,7 +1,7 @@
 import barba from "@barba/core";
 import { gsap } from "gsap";
 import { initProjectGalleries } from "./projectGalleries";
-import { initJournalPage } from "./journalPage";
+import { destroyJournalPage, initJournalPage } from "./journalPage";
 import { initFeedViewSwitcher } from "./feedViewSwitcher";
 import { destroyFeed1ColLoop, initFeed1ColLoop } from "./feed1ColLoop";
 import { initInquirePage } from "./inquirePage";
@@ -14,6 +14,9 @@ export function initPageTransitions() {
         name: "fade-transition",
         leave({ current }) {
           destroyFeed1ColLoop();
+          if (current.namespace === "journal") {
+            destroyJournalPage();
+          }
           return gsap.to(current.container, {
             opacity: 0,
             duration: 0.35,
@@ -109,7 +112,6 @@ export function initPageTransitions() {
     }
 
     initProjectGalleries();
-    initJournalPage();
     initFeedViewSwitcher();
     initInquirePage();
     initStudioWidgets();
@@ -120,6 +122,8 @@ export function initPageTransitions() {
         if (feed1Col?.classList.contains("is-active")) {
           initFeed1ColLoop();
         }
+      } else if (data.next.namespace === "journal") {
+        initJournalPage(data.next.container);
       }
     });
   });

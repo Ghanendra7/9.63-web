@@ -90,10 +90,10 @@ const highlightedCategories = journalCategories
 
   if (typeof window !== "undefined") {
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", initJournalPage);
+      document.addEventListener("DOMContentLoaded", () => initJournalPage());
     } else {
       initJournalPage();
     }
-    document.addEventListener("astro:page-load", initJournalPage);
+    document.addEventListener("astro:page-load", () => initJournalPage());
   }
 </script>
